@@ -1,30 +1,62 @@
 # Windows Deployment (Native Mihomo + WinSW)
 
-1. Create `C:\ProgramData\mihomo\` and restrict its NTFS ACLs so only `Administrators` and `SYSTEM` can read/write `config.yaml` (which contains subscription URLs and optional controller secret).
-2. Place the following files in `C:\ProgramData\mihomo\` (WinSW bundled mode automatically reads the XML matching the `.exe` basename):
-   - `mihomo.exe` (official Mihomo `>= v1.19.33`)
-   - `mihomo-winsw.exe` (WinSW v3+ x64 binary, renamed)
-   - `mihomo-winsw.xml` (from `deploy/windows/mihomo-winsw.xml`)
+## Requirements
+
+- Official [Mihomo](https://github.com/MetaCubeX/mihomo/releases) Windows x64 binary (`>= v1.19.33`).
+- Stable [WinSW](https://github.com/winsw/winsw/releases) binary (recommended: latest stable **v2.14.2** x64; no v3 prerelease features are required).
+- Rendered `dist/windows.yaml` from `render.py --target windows`.
+- Optional for offline cold start: `BundleMRS.7z` from [MetaCubeX/meta-rules-dat releases](https://github.com/MetaCubeX/meta-rules-dat/releases).
+
+## Install / Migrate
+
+1. Create `C:\ProgramData\mihomo\` and restrict its NTFS permissions so only `Administrators` and `SYSTEM` can read/write `config.yaml` (which contains subscription URLs and optional controller secret).
+2. Place the following files in `C:\ProgramData\mihomo\` (WinSW bundled mode automatically loads the XML matching the `.exe` basename):
+   - `mihomo.exe`
+   - `mihomo-winsw.exe` (WinSW x64 binary, renamed)
+   - `mihomo-winsw.xml` (copied from `deploy/windows/mihomo-winsw.xml`)
    - `config.yaml` (rendered `dist/windows.yaml`, renamed)
-   - `BundleMRS.7z` (from the official MetaCubeX `meta-rules-dat` releases, for offline cold-start; subscription providers still require initial fetch capability or an existing cache)
-3. In an elevated PowerShell window, validate the configuration **before** installing the service:
+   - `BundleMRS.7z` (optional, for offline cold start; subscription providers still need initial fetch capability or an existing cache)
 
-   ```powershell
-   cd C:\ProgramData\mihomo
-   .\mihomo.exe -t -d C:\ProgramData\mihomo -f C:\ProgramData\mihomo\config.yaml
-   ```
+## Validate
 
-4. Install and start the Windows service:
+In an elevated PowerShell window, validate **before** installing or starting the service:
 
-   ```powershell
-   .\mihomo-winsw.exe install
-   .\mihomo-winsw.exe start
-   .\mihomo-winsw.exe status
-   ```
+```powershell
+cd C:\ProgramData\mihomo
+.\mihomo.exe -t -d C:\ProgramData\mihomo -f C:\ProgramData\mihomo\config.yaml
+```
 
-5. To stop or uninstall later:
+## Start
 
-   ```powershell
-   .\mihomo-winsw.exe stop
-   .\mihomo-winsw.exe uninstall
-   ```
+```powershell
+.\mihomo-winsw.exe install
+.\mihomo-winsw.exe start
+.\mihomo-winsw.exe status
+```
+
+## Verify
+
+1. Open Zashboard at [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) and verify all 8 visible groups, loaded providers, and active TUN routing.
+2. Confirm DNS resolution, domestic direct downloads, AI egress, and service auto-start after a reboot before retiring any previous GUI client.
+
+## Update
+
+- **Config template updates**: pull the repo, re-run `render.py --target windows`, replace `C:\ProgramData\mihomo\config.yaml`, run `.\mihomo.exe -t`, then run `.\mihomo-winsw.exe restart`.
+- **Mihomo binary updates**: run `.\mihomo-winsw.exe stop`, replace `mihomo.exe`, then `.\mihomo-winsw.exe start`.
+
+## Stop / Restart
+
+```powershell
+.\mihomo-winsw.exe restart
+.\mihomo-winsw.exe stop
+```
+
+## Uninstall / Rollback
+
+```powershell
+cd C:\ProgramData\mihomo
+.\mihomo-winsw.exe stop
+.\mihomo-winsw.exe uninstall
+```
+
+Re-enable your previous proxy client or restore your backed-up configuration as needed.

@@ -1,40 +1,65 @@
 # macOS Deployment (Native Mihomo + launchd)
 
-1. Install the official Mihomo binary (`>= v1.19.33`) to `/usr/local/bin/mihomo` (matching `ProgramArguments` in `deploy/macos/com.mihomo.daemon.plist`). On Apple Silicon, if you install via Homebrew (`/opt/homebrew/bin/mihomo`), either symlink it to `/usr/local/bin/mihomo` or update `ProgramArguments` in the plist to match.
-2. Create the Mihomo HomeDir (`/Library/Application Support/mihomo`) and copy your rendered `dist/macos.yaml` with `0600` permissions:
+## Requirements
+
+- Official [Mihomo](https://github.com/MetaCubeX/mihomo/releases) binary (`>= v1.19.33`) at `/usr/local/bin/mihomo` (matching `ProgramArguments` in `deploy/macos/com.mihomo.daemon.plist`). On Apple Silicon, if installed via Homebrew (`/opt/homebrew/bin/mihomo`), either symlink it to `/usr/local/bin/mihomo` or update `ProgramArguments` in the plist to match.
+- Rendered `dist/macos.yaml` from `render.py --target macos`.
+- Optional for offline cold start: `BundleMRS.7z` from [MetaCubeX/meta-rules-dat releases](https://github.com/MetaCubeX/meta-rules-dat/releases).
+
+## Install / Migrate
+
+1. Create `/Library/Application Support/mihomo` and copy your rendered config with `0600` permissions (back up any existing config first):
 
    ```bash
    sudo install -d -m 755 "/Library/Application Support/mihomo"
    sudo install -m 600 dist/macos.yaml "/Library/Application Support/mihomo/config.yaml"
    ```
 
-3. **Offline cold-start (`BundleMRS.7z`)**: On first deployment, download `BundleMRS.7z` from the official MetaCubeX `meta-rules-dat` releases and place it inside `/Library/Application Support/mihomo` (the `-d` HomeDir). Subscription providers still require initial fetch capability or an existing cache.
-4. Validate the configuration **before** loading the LaunchDaemon:
+2. For offline cold start, place `BundleMRS.7z` inside `/Library/Application Support/mihomo` (the `-d` HomeDir). Subscription providers still need initial fetch capability or an existing cache.
 
-   ```bash
-   sudo /usr/local/bin/mihomo -t -d "/Library/Application Support/mihomo" -f "/Library/Application Support/mihomo/config.yaml"
-   ```
+## Validate
 
-5. Install and bootstrap the LaunchDaemon (`com.mihomo.daemon`):
+Always validate against the real HomeDir **before** loading the LaunchDaemon:
 
-   ```bash
-   sudo install -m 644 deploy/macos/com.mihomo.daemon.plist /Library/LaunchDaemons/com.mihomo.daemon.plist
-   sudo launchctl bootstrap system /Library/LaunchDaemons/com.mihomo.daemon.plist
-   sudo launchctl kickstart -k system/com.mihomo.daemon
-   ```
+```bash
+sudo /usr/local/bin/mihomo -t -d "/Library/Application Support/mihomo" -f "/Library/Application Support/mihomo/config.yaml"
+```
 
-   To stop and unload later:
+## Start
 
-   ```bash
-   sudo launchctl bootout system /Library/LaunchDaemons/com.mihomo.daemon.plist
-   ```
+```bash
+sudo install -m 644 deploy/macos/com.mihomo.daemon.plist /Library/LaunchDaemons/com.mihomo.daemon.plist
+sudo launchctl bootstrap system /Library/LaunchDaemons/com.mihomo.daemon.plist
+sudo launchctl kickstart -k system/com.mihomo.daemon
+```
 
-## Native `dns-mode: native` Acceptance Checklist
+## Verify
 
-Verify all of the following before retiring any GUI wrapper (such as Clash Verge Rev):
+1. Open Zashboard at [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) and verify all 8 visible groups, loaded providers, and logs (`/var/log/mihomo.stdout.log` / `/var/log/mihomo.stderr.log`).
+2. Before retiring any existing GUI client (such as Clash Verge Rev), verify all items in this `dns-mode: native` checklist:
+   - **TUN DNS registration**: `scutil --dns` shows Mihomo's TUN DNS registered on the active network service and DNS queries resolve normally.
+   - **Clean DNS restoration**: After stopping (`launchctl bootout`), `scutil --dns` cleanly restores the original DHCP/manual DNS servers.
+   - **Sleep / wake cycle**: Lid-close sleep and wake recovers TUN routing and DNS automatically without restarting the daemon.
+   - **Wi-Fi / interface switch**: Switching Wi-Fi networks or docking/undocking Ethernet preserves connectivity and updates upstream DHCP DNS.
+   - **Captive Portal**: Verify hotel/campus login portals open normally on real networks (`fake-ip-filter` only avoids Fake-IP mapping and does not by itself guarantee `DIRECT` routing).
 
-- **System DNS registration**: `scutil --dns` shows Mihomo's listener (`127.0.0.1:1053`) active on the primary network service while running.
-- **Clean DNS restoration**: After `launchctl bootout`, `scutil --dns` cleanly restores the original DHCP/manual DNS servers without leaving stale `127.0.0.1` entries.
-- **Sleep / wake cycle**: Lid-close sleep and wake recovers TUN routing and DNS resolution automatically without restarting the daemon.
-- **Wi-Fi / interface switch**: Switching Wi-Fi networks or docking/undocking Ethernet preserves connectivity and updates upstream DHCP DNS.
-- **Captive Portal**: Hotel/campus login portals open normally (bypassed via `fake-ip-filter`).
+## Update
+
+- **Config template updates**: pull the repo, re-run `render.py --target macos`, copy to `/Library/Application Support/mihomo/config.yaml`, run `mihomo -t`, then restart via `kickstart`.
+- **Mihomo binary updates**: upgrade via Homebrew or replace `/usr/local/bin/mihomo`, then restart via `kickstart`.
+
+## Stop / Restart
+
+```bash
+sudo launchctl kickstart -k system/com.mihomo.daemon
+sudo launchctl bootout system /Library/LaunchDaemons/com.mihomo.daemon.plist
+```
+
+## Uninstall / Rollback
+
+```bash
+sudo launchctl bootout system /Library/LaunchDaemons/com.mihomo.daemon.plist
+sudo rm -f /Library/LaunchDaemons/com.mihomo.daemon.plist
+```
+
+Confirm `scutil --dns` has restored your normal DNS before re-enabling your previous proxy client.
