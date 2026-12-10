@@ -27,6 +27,13 @@ On the router, validate against the active OpenClash core binary and real HomeDi
 /etc/openclash/core/clash_meta -t -d /etc/openclash -f /etc/openclash/config/<your-config>.yaml
 ```
 
+## OpenClash Operational Notes
+
+- **Runtime path rewrites & injection**: OpenClash rewrites source provider paths to `./proxy_provider/` and `./rule_provider/<name>` and may inject extra rulesets (such as `oc-cn-domain`) and DNS fields—always inspect the router's generated runtime YAML rather than only the uploaded source file.
+- **Node-domain DNS (`proxy-server-nameserver`)**: Ordinary node dialing uses `proxy-server-nameserver` (`respect-rules` does not apply), so adding `DOMAIN-SUFFIX DIRECT` routing rules does not fix node-dial DNS failures. If node dialing fails with `couldn't find ip`, test each configured resolver for valid A/AAAA records (ruling out CNAME-only responses) and configure verified resolvers via OpenClash's native Node Domain Resolve (`node_resolve`) setting while confirming the generated runtime YAML leaves ordinary DNS policies intact.
+- **Low-resource routers & backups**: Before migrating small-flash or low-RAM routers, check `df -h /overlay` and `MemAvailable`. Store full historical backups in a restricted directory on the management machine (keeping only active rollback essentials on the router), and never delete `ASN.mmdb` or GeoData files still referenced by OpenClash or active configs.
+- **Avoiding management-host interference**: A desktop management machine often runs its own Mihomo TUN or sits in the router's LAN bypass list. Verify gateway routing via the router's explicit proxy port (`-x http://<router>:7890`), router-local requests, or a non-bypassed LAN client rather than the management machine's default route.
+
 ## Start & Verify
 
 1. Select the uploaded config in LuCI → OpenClash and start/apply.

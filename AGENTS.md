@@ -72,7 +72,7 @@ Create or update `devices.local.yaml` **outside** this public repo based on `dev
 - Install `requirements.txt` in `.venv` (avoiding PEP 668 errors) unless a compatible PyYAML is already available.
 - Render only the requested target: `render.py --devices {path} --target {target}`.
 - Check bootstrap reachability before stopping an existing proxy; reuse valid caches or prepare offline resources only when needed:
-  - **All modes**: `BundleMRS.7z` (from `MetaCubeX/meta-rules-dat` releases), optional Zashboard static assets, and initial provider fetch capability/cache. HTTP rulesets without an explicit `path` use URL-hashed cache filenames—do not preseed guessed `rules/{name}.mrs` files, and missing bundle warnings are non-fatal once rulesets load cleanly.
+  - **All modes**: `BundleMRS.7z` (from `MetaCubeX/meta-rules-dat` releases), optional Zashboard static assets, and initial provider fetch capability/cache. On native Mihomo, HTTP rulesets without an explicit `path` use URL-hashed cache filenames—do not preseed guessed `rules/{name}.mrs` files (OpenClash rewrites rule-provider paths to `./rule_provider/{name}`); missing bundle warnings are non-fatal once rulesets load cleanly.
   - **Smart + `prefer-asn: true`**: `{HomeDir}/ASN.mmdb` (otherwise auto-downloaded on init).
   - **Smart + `uselightgbm: true`**: `{HomeDir}/Model.bin` (otherwise auto-downloaded on init).
 - Validate the candidate config against the real HomeDir with the **target** binary (`{target-mihomo} -t -d {HomeDir} -f config.yaml.new`). Verify downloaded binary checksums before execution.
@@ -98,7 +98,7 @@ Follow `deploy/{platform}/README.md` (`linux`, `macos`, `windows`, or `openclash
 - If **Smart** is enabled: confirm `GET /version` reports Smart, check `GET /group/weights` (empty weights before traffic accumulates do not alone prove failure), and verify AI UDP/QUIC behavior.
 - On macOS: verify `dns-mode: native` registration/restoration (`scutil --dns`), Wi-Fi switch, Captive Portal, and sleep/wake before retiring the previous GUI client.
 - On Windows: verify service startup, NTFS ACLs, TUN routing, and reboot persistence.
-- On OpenClash: validate with the router's actual core binary/HomeDir and inspect generated runtime YAML (confirming plugin Smart overrides do not conflict with rendered groups).
+- On OpenClash: validate with the router's actual core binary/HomeDir, inspect generated runtime YAML (confirming plugin Smart overrides and DNS / node-resolver settings do not conflict with rendered groups), and verify via an explicit router proxy port or a non-bypassed LAN client to avoid interference from the management host's own TUN.
 
 Never claim untested behavior has been verified.
 
