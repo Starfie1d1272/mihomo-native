@@ -195,6 +195,63 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             render.validate_spec(bad_core)
 
+    def test_validate_spec_rejects_core_and_override_conflicts(self) -> None:
+        conflict_type_std = copy.deepcopy(self.spec)
+        conflict_type_std["devices"]["linux"]["core"] = "standard"
+        conflict_type_std["devices"]["linux"]["region-group-defaults"] = {"type": "smart"}
+        with self.assertRaises(ValueError):
+            render.validate_spec(conflict_type_std)
+
+        conflict_type_smart = copy.deepcopy(self.spec)
+        conflict_type_smart["devices"]["linux"]["core"] = "smart"
+        conflict_type_smart["devices"]["linux"]["region-group-defaults"] = {"type": "url-test"}
+        with self.assertRaises(ValueError):
+            render.validate_spec(conflict_type_smart)
+
+        conflict_group_opt = copy.deepcopy(self.spec)
+        conflict_group_opt["devices"]["linux"]["region-group-defaults"] = {"prefer-asn": True}
+        with self.assertRaises(ValueError):
+            render.validate_spec(conflict_group_opt)
+
+        conflict_top_opt = copy.deepcopy(self.spec)
+        conflict_top_opt["devices"]["linux"]["lgbm-update-interval"] = 48
+        with self.assertRaises(ValueError):
+            render.validate_spec(conflict_top_opt)
+
+        conflict_profile_opt = copy.deepcopy(self.spec)
+        conflict_profile_opt["devices"]["linux"]["profile"] = {"smart-collector-size": 50}
+        with self.assertRaises(ValueError):
+            render.validate_spec(conflict_profile_opt)
+
+    def test_standard_vs_smart_keeps_non_region_config_identical(self) -> None:
+        region_names = {"全网优选", "香港优选", "日本优选", "新加坡优选", "美国优选"}
+        for target in ("linux", "gateway-home"):
+            spec_std = copy.deepcopy(self.spec)
+            spec_smart = copy.deepcopy(self.spec)
+            spec_std["devices"][target]["core"] = "standard"
+            spec_smart["devices"][target]["core"] = "smart"
+            cfg_std = render.render_device(target, spec_std)
+            cfg_smart = render.render_device(target, spec_smart)
+
+            non_region_std = [g for g in cfg_std["proxy-groups"] if g["name"] not in region_names]
+            non_region_smart = [g for g in cfg_smart["proxy-groups"] if g["name"] not in region_names]
+            self.assertEqual(non_region_std, non_region_smart, f"{target}: non-region groups diverged")
+
+            stripped_std = {k: v for k, v in cfg_std.items() if k not in ("proxy-groups", "lgbm-auto-update")}
+            stripped_smart = {k: v for k, v in cfg_smart.items() if k not in ("proxy-groups", "lgbm-auto-update")}
+            self.assertEqual(stripped_std, stripped_smart, f"{target}: top-level config diverged")
+
+            smart_region = next(g for g in cfg_smart["proxy-groups"] if g["name"] == "全网优选")
+            for key, expected in (
+                ("timeout", 5000),
+                ("max-failed-times", 3),
+                ("expected-status", 200),
+                ("tolerance", 50),
+                ("interval", 300),
+                ("lazy", True),
+            ):
+                self.assertEqual(smart_region[key], expected, f"{target}: Smart region missing {key}={expected}")
+
 
 if __name__ == "__main__":
     unittest.main()

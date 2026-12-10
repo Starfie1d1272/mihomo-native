@@ -49,6 +49,11 @@ SMART_ONLY_GROUP_KEYS = (
     "sample-rate",
     "policy-priority",
 )
+SMART_ONLY_TOP_LEVEL_KEYS = (
+    "lgbm-auto-update",
+    "lgbm-update-interval",
+    "lgbm-url",
+)
 SMART_REGION_OVERLAY: dict[str, Any] = {
     "type": "smart",
     "prefer-asn": True,
@@ -68,7 +73,7 @@ def resolve_core(kind: str, device: dict[str, Any]) -> str:
 
 
 def validate_spec(spec: dict[str, Any]) -> None:
-    """Validate provider roles, health-check boundaries, and device definitions."""
+    """Validate provider roles, health-check boundaries, and device/core contracts."""
     if not isinstance(spec, dict):
         raise ValueError("Device spec must be a YAML mapping")
 
@@ -114,11 +119,40 @@ def validate_spec(spec: dict[str, Any]) -> None:
     for dev_name, dev_cfg in devices.items():
         if not isinstance(dev_cfg, dict):
             raise ValueError(f"Device '{dev_name}' must be a YAML mapping")
-        core = dev_cfg.get("core")
-        if core is not None and core not in VALID_CORES:
-            raise ValueError(
-                f"Device '{dev_name}' has invalid core '{core}': expected one of {VALID_CORES}"
-            )
+        kind = dev_cfg.get("kind")
+        if kind not in ("client", "gateway"):
+            raise ValueError(f"Device '{dev_name}' has invalid kind '{kind}'")
+        core = resolve_core(kind, dev_cfg)
+        expected_type = "smart" if core == "smart" else "url-test"
+
+        rg_override = dev_cfg.get("region-group-defaults")
+        if rg_override is not None:
+            if not isinstance(rg_override, dict):
+                raise ValueError(f"Device '{dev_name}' region-group-defaults must be a YAML mapping")
+            explicit_type = rg_override.get("type")
+            if explicit_type is not None and explicit_type != expected_type:
+                raise ValueError(
+                    f"Device '{dev_name}' sets region-group-defaults.type='{explicit_type}', "
+                    f"which conflicts with core='{core}' (expected '{expected_type}')"
+                )
+            if core == "standard":
+                bad_group_keys = [k for k in SMART_ONLY_GROUP_KEYS if k in rg_override]
+                if bad_group_keys:
+                    raise ValueError(
+                        f"Device '{dev_name}' uses core='standard' and cannot set Smart-only "
+                        f"region-group-defaults keys: {', '.join(bad_group_keys)}"
+                    )
+
+        if core == "standard":
+            bad_top_keys = [k for k in SMART_ONLY_TOP_LEVEL_KEYS if k in dev_cfg]
+            prof = dev_cfg.get("profile")
+            if isinstance(prof, dict) and "smart-collector-size" in prof:
+                bad_top_keys.append("profile.smart-collector-size")
+            if bad_top_keys:
+                raise ValueError(
+                    f"Device '{dev_name}' uses core='standard' and cannot set Smart-only "
+                    f"options: {', '.join(bad_top_keys)}"
+                )
 
 
 def build_proxy_groups(
@@ -138,7 +172,10 @@ def build_proxy_groups(
         base.get("region-filters", {}),
         spec.get("region-filters", {}),
     )
-    base_defaults = copy.deepcopy(profile.get("region-group-defaults", {}))
+    base_defaults = deep_merge(
+        base.get("region-group-defaults", {}),
+        profile.get("region-group-defaults", {}),
+    )
     if core == "smart":
         base_defaults.update(SMART_REGION_OVERLAY)
     else:
@@ -350,7 +387,7 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
     base_clean = {
         k: v
         for k, v in base.items()
-        if k not in ("rule-anchor", "region-filters", "rule-sections")
+        if k not in ("rule-anchor", "region-filters", "rule-sections", "region-group-defaults")
     }
     profile_clean = {
         k: v
@@ -373,8 +410,9 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
 
     if core == "smart" and "lgbm-auto-update" not in config:
         config["lgbm-auto-update"] = False
-    elif core == "standard" and "lgbm-auto-update" not in device_overrides:
-        config.pop("lgbm-auto-update", None)
+    elif core == "standard":
+        for smart_top_key in SMART_ONLY_TOP_LEVEL_KEYS:
+            config.pop(smart_top_key, None)
 
     # Allow top-level controller secret injection from private spec
     if "secret" not in config and spec.get("secret"):

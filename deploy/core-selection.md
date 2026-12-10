@@ -36,14 +36,16 @@ devices:
 - **Changed**: The 5 hidden region groups (`全网优选`, `香港优选`, `日本优选`, `新加坡优选`, `美国优选`) switch to `type: smart` with `prefer-asn: true`, `uselightgbm: false`, `collectdata: false`, `lazy: true`, and `empty-fallback: REJECT`, and top-level `lgbm-auto-update: false` is set.
 - **Unchanged**: All 8 client (or 5 gateway) visible business groups, `Claude` manual-only isolation, `ChatGPT自动` / `Google自动` business fallback probes, fixed-country listeners, `manual`/`reserve` zero health-check boundaries, `.mrs` rulesets, and DNS/TUN settings.
 
-### Important Smart Parameter Boundaries
+### Important Smart Parameter & Behavior Boundaries
 
-- **Smart works without LightGBM**: Keeping `uselightgbm: false` does **not** fall back to `url-test`. Smart still learns from live traffic and stores historical weights. Pre-trained LightGBM models ([LightGBM-Model releases](https://github.com/vernesong/mihomo/releases/tag/LightGBM-Model)) are optional; leave them off during initial migration to isolate variables (and keep off on low-RAM routers).
-- **Do not enable `collectdata` casually**: `collectdata: false` does not disable Smart learning. Enabling it writes `<HomeDir>/smart_weight_data.csv` (up to 100 MiB by default) containing visited target domains/IPs/ASNs for offline model training—it does not train a model locally. (Note: `sample-rate: 0` does **not** disable collection; use `collectdata: false`.)
-- **`policy-priority` semantics**: Matches node names or regex (provider `additional-prefix` works), stops at the **first** match, and requires positive numbers (`> 1` raises priority, `< 1` lowers priority; `<= 0` is invalid). In some selection paths, priority is compared before latency, so start without weights and tune gradually in your private config.
-- **`prefer-asn: true` and `ASN.mmdb`**: Smart automatically downloads `<HomeDir>/ASN.mmdb` (separate from `.mrs` rulesets—do not reintroduce `GeoSite.dat`/`GeoIP.dat`) and may perform additional DNS lookups to resolve target ASNs.
-- **Deprecated `strategy` option**: Do not copy `strategy:` from older tutorials; upstream removed it.
-- **Per-device state isolation (`cache.db`)**: Smart stores its statistics in the `smart_stats` bucket inside `cache.db`, keyed by config filename + group + target + node. Never sync `cache.db` across devices, and keep your deployed config filename stable (`config.yaml`).
+- **Does not guarantee a permanent public egress IP**: Smart attempts to reuse suitable nodes for the same target, but failures, probes, or cache shifts can rotate nodes. Keep manual or fixed-egress groups (`Claude`, `固定出口·*`) for identity- or session-sensitive services.
+- **Smart works without LightGBM**: Keeping `uselightgbm: false` does **not** fall back to `url-test`. Pre-trained models ([LightGBM-Model releases](https://github.com/vernesong/mihomo/releases/tag/LightGBM-Model)) are optional; enabling LightGBM auto-downloads `Model.bin` if missing or invalid (prepare it beforehand if bootstrap access is unavailable). Start without it and keep off on low-RAM routers.
+- **Keep `collectdata: false`**: Disabling it does not stop Smart learning. Enabling it writes `<HomeDir>/smart_weight_data.csv` (up to 100 MiB) with visited domains/IPs/ASNs for offline training and does not train locally (`sample-rate: 0` does **not** disable collection).
+- **`tolerance` in Smart**: `tolerance: 50` (inherited from `base.yaml`) is a starting value, not an upstream optimal constant; in Smart it preserves existing ordering within the tolerance band rather than acting identically to `url-test`'s switch threshold.
+- **`policy-priority` semantics**: Matches node names/regex (provider `additional-prefix` works), stops at the **first** match, and requires positive numbers (`> 1` raises, `< 1` lowers; `<= 0` invalid). Some selection paths compare priority before latency, so start unweighted and tune gradually in your private config.
+- **`prefer-asn: true` and `ASN.mmdb`**: Auto-downloads `<HomeDir>/ASN.mmdb` (complementary to `.mrs`—do not reintroduce `GeoSite.dat`/`GeoIP.dat`) and may trigger extra DNS lookups.
+- **Deprecated `strategy` option**: Upstream removed `strategy:`; do not copy it from older tutorials.
+- **Per-device state isolation (`cache.db`)**: Smart stores statistics in the `smart_stats` bucket inside `cache.db`, keyed by config filename + group + target + node. Never sync `cache.db` across devices, and keep the deployed filename stable (`config.yaml`).
 
 ## Platform Installation Sources (Smart Core)
 

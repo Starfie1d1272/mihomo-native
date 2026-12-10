@@ -55,10 +55,13 @@
 
 ## Uninstall / Rollback
 
-```powershell
-cd C:\ProgramData\mihomo
-.\mihomo-winsw.exe stop
-.\mihomo-winsw.exe uninstall
-```
+- **Core switch rollback**: run `.\mihomo-winsw.exe stop`, restore `config.yaml.bak` → `config.yaml`, the previous `mihomo.exe`, and `mihomo-winsw.xml` if changed, then run `.\mihomo-winsw.exe start`.
+- **Full uninstall**:
+
+  ```powershell
+  cd C:\ProgramData\mihomo
+  .\mihomo-winsw.exe stop
+  .\mihomo-winsw.exe uninstall
+  ```
 
 Re-enable your previous proxy client or restore your backed-up configuration as needed.

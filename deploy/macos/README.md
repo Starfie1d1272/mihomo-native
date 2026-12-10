@@ -10,12 +10,13 @@
 ## Install & Validate
 
 1. Create `/Library/Application Support/mihomo` (and place `BundleMRS.7z` inside if needed for offline cold start). If migrating an existing config, back it up first.
-2. Copy your candidate config as `config.yaml.new` with `0600` permissions, validate it against the real HomeDir **before** replacing the live config, then move it into place:
+2. Copy your candidate config as `config.yaml.new` with `0600` permissions, validate it with your **target** binary (`/usr/local/bin/mihomo` or `/usr/local/bin/mihomo-smart` matching `ProgramArguments` in the plist) **before** replacing the live config, then move it into place:
 
    ```bash
+   MIHOMO_BIN=/usr/local/bin/mihomo  # or /usr/local/bin/mihomo-smart for core: smart
    sudo install -d -m 755 "/Library/Application Support/mihomo"
    sudo install -m 600 dist/macos.yaml "/Library/Application Support/mihomo/config.yaml.new"
-   sudo /usr/local/bin/mihomo -t -d "/Library/Application Support/mihomo" -f "/Library/Application Support/mihomo/config.yaml.new" && \
+   sudo "$MIHOMO_BIN" -t -d "/Library/Application Support/mihomo" -f "/Library/Application Support/mihomo/config.yaml.new" && \
      sudo mv -f "/Library/Application Support/mihomo/config.yaml.new" "/Library/Application Support/mihomo/config.yaml"
    ```
 
@@ -51,9 +52,12 @@ sudo launchctl bootout system /Library/LaunchDaemons/com.mihomo.daemon.plist
 
 ## Uninstall / Rollback
 
-```bash
-sudo launchctl bootout system /Library/LaunchDaemons/com.mihomo.daemon.plist
-sudo rm -f /Library/LaunchDaemons/com.mihomo.daemon.plist
-```
+- **Core switch rollback**: restore the backed-up `config.yaml`, previous binary, and `com.mihomo.daemon.plist` (`ProgramArguments`), then `sudo launchctl bootout` / `bootstrap` / `kickstart`.
+- **Full uninstall**:
+
+  ```bash
+  sudo launchctl bootout system /Library/LaunchDaemons/com.mihomo.daemon.plist
+  sudo rm -f /Library/LaunchDaemons/com.mihomo.daemon.plist
+  ```
 
 Confirm `scutil --dns` has restored your normal DNS before re-enabling your previous proxy client.

@@ -27,26 +27,39 @@ jobs:
       - name: Run behavioral contract tests
         run: python3 -m unittest discover -s tests -v
 
-      - name: Verify desktop configs with official Mihomo
+      - name: Verify all 5 targets in Standard mode with official Mihomo
         run: |
+          python3 - <<'PY'
+          import copy, pathlib, render
+          spec = render.load_yaml(pathlib.Path("devices.example.yaml"))
+          out = pathlib.Path("dist/ci-standard")
+          out.mkdir(parents=True, exist_ok=True)
+          for target in spec["devices"]:
+              s = copy.deepcopy(spec)
+              s["devices"][target]["core"] = "standard"
+              render.write_config_atomic(out / f"{target}.yaml", target, render.render_device(target, s))
+          PY
           MIHOMO_VER="v1.19.34"
           curl -fsSL "https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_VER}/mihomo-linux-amd64-${MIHOMO_VER}.gz" -o mihomo.gz
           gunzip -f mihomo.gz
           chmod +x mihomo
-          for target in linux windows macos; do
-            ./mihomo -t -f "dist/${target}.yaml"
+          for target in linux windows macos gateway-home gateway-dorm; do
+            ./mihomo -t -f "dist/ci-standard/${target}.yaml"
           done
 
-      - name: Verify Smart configs with upstream Smart Alpha (compatibility check)
+      - name: Verify all 5 targets in Smart mode with upstream Smart Alpha (compatibility check)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
           import copy, pathlib, render
           spec = render.load_yaml(pathlib.Path("devices.example.yaml"))
-          spec["devices"]["linux"]["core"] = "smart"
-          rendered = render.render_device("linux", spec)
-          render.write_config_atomic(pathlib.Path("dist/linux-smart.yaml"), "linux-smart", rendered)
+          out = pathlib.Path("dist/ci-smart")
+          out.mkdir(parents=True, exist_ok=True)
+          for target in spec["devices"]:
+              s = copy.deepcopy(spec)
+              s["devices"][target]["core"] = "smart"
+              render.write_config_atomic(out / f"{target}.yaml", target, render.render_device(target, s))
           PY
 
           SMART_URL=$(python3 - <<'PY'
@@ -74,6 +87,6 @@ jobs:
           gunzip -f mihomo-smart.gz
           chmod +x mihomo-smart
           ./mihomo-smart -v
-          for target in linux-smart gateway-home gateway-dorm; do
-            ./mihomo-smart -t -f "dist/${target}.yaml"
+          for target in linux windows macos gateway-home gateway-dorm; do
+            ./mihomo-smart -t -f "dist/ci-smart/${target}.yaml"
           done

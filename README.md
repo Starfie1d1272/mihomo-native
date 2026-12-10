@@ -26,7 +26,7 @@ Desktop targets support both official Mihomo and Mihomo Smart via an optional pe
 - **Standard Mihomo** ([MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases)): official stable releases with latency-based `url-test` selection—simple, predictable, and easy to keep updated via system package managers.
 - **Mihomo Smart** ([vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha)): rolling Alpha builds that adapt node selection using live connection quality, target networks (ASN), and optional `policy-priority` weights.
 
-Both cores share identical routing rules, DNS settings, fixed-egress groups, and Zashboard workflows. During first-time deployment, your agent inspects the current setup, explains both options, and lets you choose before making changes. See [`deploy/core-selection.md`](./deploy/core-selection.md).
+Both cores share the same routing rules, DNS policy, fixed-egress groups, and Zashboard workflow, while automatic node selection and some protocol-capability checks (such as UDP) follow the chosen core. During first-time deployment, your agent inspects the current setup, explains both options, and lets you choose before making changes. See [`deploy/core-selection.md`](./deploy/core-selection.md).
 
 ## Quick Start
 

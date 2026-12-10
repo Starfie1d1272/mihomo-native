@@ -4,7 +4,7 @@ Gateways keep OpenClash to manage Dnsmasq integration, OpenWrt firewall rules, a
 
 ## Requirements
 
-- OpenWrt router running OpenClash with the Smart-capable Mihomo core (`clash_meta`).
+- OpenWrt router running OpenClash with a Mihomo core (`clash_meta`) matching your target's `core` setting (**Smart** by default for gateways, or official **Standard** if `core: standard` is set—see [`../core-selection.md`](../core-selection.md)).
 - Rendered `dist/gateway-home.yaml` or `dist/gateway-dorm.yaml` from `render.py --target <gateway>`.
 - Optional for offline cold start: `BundleMRS.7z` from [MetaCubeX/meta-rules-dat releases](https://github.com/MetaCubeX/meta-rules-dat/releases).
 
@@ -17,14 +17,14 @@ Gateways keep OpenClash to manage Dnsmasq integration, OpenWrt firewall rules, a
 
 1. Back up your currently working OpenClash config file on the router.
 2. Upload rendered `dist/gateway-*.yaml` as your OpenClash config source (and optionally place `BundleMRS.7z` in the OpenClash core directory).
-3. Keep existing ASN/MMDB databases intact if `prefer-asn: true` is enabled on Smart groups.
+3. Keep existing `ASN.mmdb` intact when running `core: smart` with `prefer-asn: true`.
 
 ## Validate
 
-On the router, validate against the installed Smart binary **before** switching active traffic:
+On the router, validate against the active OpenClash core binary and real HomeDir **before** switching active traffic (adjust binary/HomeDir path to match your router):
 
 ```sh
-clash_meta -t -f /etc/openclash/config/<your-config>.yaml
+/etc/openclash/core/clash_meta -t -d /etc/openclash -f /etc/openclash/config/<your-config>.yaml
 ```
 
 ## Start & Verify
@@ -34,14 +34,13 @@ clash_meta -t -f /etc/openclash/config/<your-config>.yaml
    - Only **5 visible proxy groups** appear.
    - Manual/reserve-only providers emit zero background health-check traffic.
    - CN/download domains resolve via domestic DNS while overseas/AI domains resolve via proxy DNS.
-   - If you configured `policy-priority` in your private `devices.local.yaml`, check actual weights via `GET /group/<name>/weights`.
-   - Confirm OpenClash's own Smart overwrite switches (e.g. `auto_smart_switch`, `smart_policy_priority`, `smart_enable_lgbm`) are not overriding the groups rendered by `render.py`—always inspect the generated runtime YAML on the router.
+   - When running `core: smart`, confirm OpenClash's own Smart overwrite switches (e.g. `auto_smart_switch`, `smart_policy_priority`, `smart_enable_lgbm`) are not overriding the rendered groups—inspect the generated runtime YAML on the router, and check `GET /group/<name>/weights` if `policy-priority` is set.
    - LAN devices, NAS/DDNS rules, and DHCP Option 6 bypass clients continue working normally.
 
 ## Update
 
-- **Config template updates**: pull the repo, re-run `render.py --target <gateway>`, upload to OpenClash, run `clash_meta -t`, and apply.
-- **Core updates**: update the Mihomo Smart core through OpenClash or router packages.
+- **Config template updates**: pull the repo, re-run `render.py --target <gateway>`, upload to OpenClash, run `clash_meta -t -d /etc/openclash -f ...`, and apply.
+- **Core updates**: update the Mihomo core through OpenClash or router packages while keeping it aligned with your device's `core` setting (`smart` vs. `standard`).
 
 ## Stop / Restart & Rollback
 

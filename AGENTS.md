@@ -27,79 +27,78 @@ Read the relevant files before making changes. Reuse `deploy/<platform>/README.m
 
 First locate an existing local checkout of `mihomo-unified-config`; if none exists, clone `https://github.com/Starfie1d1272/mihomo-unified-config.git` to a sensible workspace directory.
 
-Before running preflight checks, making recommendations, or verifying live operation, **read these three repository files into context**:
-- `skills/mihomo/SKILL.md` (Controller APIs, diagnostic rules, and TUN/Smart pitfalls—needed even before the user installs the skill globally).
-- `deploy/core-selection.md` (Standard vs. Smart trade-offs, installation sources, and upgrade boundaries).
-- `devices.example.yaml` (annotated configuration options and provider-role contracts).
+Before running preflight checks, recommending options, or verifying live operation, **read these three in-repo files into context** (for deployment and updates, the in-repo `skills/mihomo/SKILL.md` takes precedence over any older globally installed copy):
+- `skills/mihomo/SKILL.md` (Controller APIs, diagnostics, and TUN/Smart pitfalls).
+- `deploy/core-selection.md` (Standard vs. Smart trade-offs, install sources, and upgrade boundaries).
+- `devices.example.yaml` (annotated configuration schema and provider-role contracts).
 
-Then automatically inspect the machine (do **not** ask the user facts you can discover locally):
-- OS and CPU architecture.
-- Available Python (`>= 3.10`; do not ask the user to upgrade Python just because CI uses 3.15).
-- Installed Mihomo binary path, installation channel (distro package, Homebrew, manual binary), and version (`>= v1.19.33`, noting whether it is official standard or `alpha-smart`).
-- Existing proxy apps (Clash Verge Rev, Mihomo Party, provider-supplied clients, OpenClash), system services, and active TUN interfaces.
-- Existing config files, subscription URLs or local node lists, custom User-Agent headers, fixed egress nodes, local proxy listeners (e.g. `mixed-port: 7890`), and LAN/VPN/IPv6/DNS exceptions.
-- Whether the user is connected remotely (SSH/RDP) over a network that switching TUN/DNS could interrupt.
+Also check whether the user already has a private `devices.local.yaml` or private config repo (e.g. `../mihomo-private`) so shared subscriptions and roles can be reused instead of recreated.
 
-Reuse existing compatible binaries and packages whenever possible.
+Automatically inspect the machine (never ask the user facts you can discover locally):
+- OS, CPU architecture, and Python (`>= 3.10`; no need to upgrade to CI's 3.15).
+- Installed Mihomo binary path, install channel (distro package, Homebrew, manual), and version (`>= v1.19.33`, standard vs. `alpha-smart`).
+- Existing proxy apps (Clash Verge Rev, Mihomo Party, provider clients, OpenClash), system services, and active TUN interfaces.
+- Existing private config repos / `devices.local.yaml`, subscription URLs or local node files, custom User-Agent headers, fixed egress nodes, local proxy listeners (e.g. `mixed-port: 7890`), and LAN/VPN/IPv6/DNS exceptions.
+- Whether the user is connected remotely (SSH/RDP) over a link that TUN/DNS changes could interrupt.
+
+Reuse existing compatible binaries, packages, and private configs whenever possible.
 
 ### 2. Summarize findings & confirm key choices (First-time deployment / migration only)
 
-Skip this questionnaire during routine config updates, troubleshooting, or when the user has already stated all preferences explicitly.
+Skip this step during routine updates, diagnostics, or when the user already stated all preferences.
 
-For first-time deployments or migrations, present a brief preflight summary (what was detected, what can be reused, what will be replaced) with a concrete recommendation for this machine, then ask **only the unresolved decisions in one compact message**:
-1. **Core choice** (skip if already specified): **Standard Mihomo** (`core: standard`, official stable + `url-test`, package-manager friendly; default recommendation for simple maintenance) vs. **Mihomo Smart** (`core: smart`, adaptive live-traffic selection + optional `policy-priority`, rolling Alpha builds).
-2. **Migration scope** (skip on fresh installs or if already specified): smooth migration preserving detected listeners (`mixed-port: 7890`, etc.) and LAN/VPN exceptions vs. clean new defaults.
-3. **Subscription roles & fixed egress** (only when multiple subscriptions or ambiguous roles are detected; skip for single-subscription setups): confirm which provider(s) feed `automatic` vs. `manual`/`reserve` and whether to keep detected fixed egress nodes.
+Present a concise preflight summary (detected setup, reusable items, and grounded recommendations—e.g. keep an existing Smart core instead of downgrading, reuse an existing private repo, keep detected listeners/VPN exceptions, keep `uselightgbm: false` on low-RAM routers), then ask **only unresolved decisions in one compact message**:
+1. **Core choice** (skip if already specified): **Standard Mihomo** (`core: standard`, official stable + `url-test`, package-manager friendly) vs. **Mihomo Smart** (`core: smart`, adaptive live-traffic selection + optional `policy-priority`, rolling Alpha).
+2. **Migration scope** (skip on fresh installs or if already specified): preserve detected listeners (`mixed-port: 7890`, etc.) and LAN/VPN exceptions vs. clean defaults.
+3. **Provider roles** (only when multiple subscriptions or ambiguous roles are detected; skip for single-subscription setups): confirm `automatic` vs. `manual`/`reserve` assignment.
+4. **Fixed egress needs** (independent of subscription count; skip if already clear): confirm whether to keep detected fixed egress nodes or country listeners (`固定出口·美国/日本/德国`).
 
-Once the user chooses, proceed directly through rendering, validation, deployment, and verification without asking for confirmation before every individual step (except before interrupting an active remote SSH/RDP session).
+Once answered, proceed directly through render → validate → deploy → verify without asking confirmation on every step (except before interrupting an active SSH/RDP session).
 
 ### 3. Prepare private configuration
 
 Support all three starting points:
-- **Existing proxy client**: inspect existing configs and profile metadata to extract subscription URLs, custom headers, fixed nodes, and LAN/VPN/DDNS exceptions.
-- **Existing local config or node YAML**: if no subscription URL is available, reuse Mihomo's native `file` (path relative to Mihomo HomeDir, containing a `proxies:` list) or `inline` (`payload:`) proxy-provider directly rather than building a converter.
-- **Fresh setup**: ask for the user's Clash/Mihomo subscription URL(s) from their provider dashboard only when none can be discovered locally.
+- **Existing proxy client / private repo**: reuse an existing `devices.local.yaml` if found; otherwise extract subscription URLs, custom headers, fixed nodes, and LAN/VPN/DDNS exceptions from existing configs.
+- **Local node YAML**: reuse Mihomo's native `file` (path relative to HomeDir with a `proxies:` list) or `inline` (`payload:`) provider directly—no converter needed.
+- **Fresh setup**: ask for Clash/Mihomo subscription URL(s) only when none can be discovered locally.
 
-Create or update a private `devices.local.yaml` **outside** this repository based on `devices.example.yaml`:
-- Set `core: smart` (or `core: standard`) explicitly on the target device when overriding the platform default, and keep the installed binary aligned with that choice.
-- Prefer extracting or transforming sensitive subscription fields via a local script or tool rather than pulling full raw credentials into model context and session logs when practical. Keep private specs, backups, and temporary rendered files restricted (`0600` on POSIX).
-- During migration, preserve existing local proxy listeners (such as `mixed-port: 7890`) and other externally used interfaces via per-device overrides unless the user chose to retire them.
-- A single provider may serve both `automatic` and `manual` roles (`automatic: [provider-a]`, `manual: [provider-a]`, `reserve: []`)—remove unused example providers so Mihomo does not attempt to fetch placeholder URLs.
-- Providers used **only** for `manual` or `reserve` roles must keep `health-check.enable: false`.
-- Never commit subscription URLs, credentials, controller secrets, personal network exceptions, or rendered `dist/*.yaml` into this **public** repository, and never print secrets/tokens in logs or reports. (Personal device specs may live in a user-owned private config repository—see `deploy/multi-device.md`.)
+Create or update `devices.local.yaml` **outside** this public repo based on `devices.example.yaml`:
+- Set `core: smart` or `core: standard` explicitly when overriding the platform default, and keep the installed binary aligned (`render.py` rejects conflicting `region-group-defaults.type` or Smart-only keys under `core: standard`).
+- Prefer extracting sensitive fields via a local script/tool rather than printing raw credentials into logs; keep private specs, backups, and rendered files `0600` on POSIX.
+- Single-provider setups can assign the same provider to `automatic` and `manual` (`reserve: []`) and remove unused example providers. Providers used **only** for `manual`/`reserve` must keep `health-check.enable: false`.
+- Never commit credentials, secrets, personal exceptions, or `dist/*.yaml` into this **public** repo (see `deploy/multi-device.md` for private config repos).
 
-### 4. Render and validate
+### 4. Render, bootstrap & validate
 
-- Install `requirements.txt` in a local `.venv` (avoiding PEP 668 conflicts) unless a compatible PyYAML is already available.
-- Render only the requested target with `render.py --devices <path> --target <target>`.
-- Prepare `BundleMRS.7z` (from `MetaCubeX/meta-rules-dat` releases) in the Mihomo HomeDir or confirm working bootstrap access before stopping an existing proxy.
-- Validate the candidate config against the real HomeDir using the **target** binary (`<target-mihomo> -t -d <HomeDir> -f <candidate.yaml>`—official Mihomo cannot validate `type: smart` configs). Use normal `sudo` or desktop Polkit prompts when privileged access is needed—never ask for passwordless `sudo`.
-- Avoid running a second Mihomo instance on alternate ports for connectivity tests while an existing TUN is active; alternate ports do not isolate outbound routing or system DNS. Stick to the direct path: render → validate → back up → replace → verify.
+- Install `requirements.txt` in `.venv` (avoiding PEP 668 errors) unless a compatible PyYAML is already available.
+- Render only the requested target: `render.py --devices <path> --target <target>`.
+- Prepare bootstrap resources before stopping an existing proxy if direct GitHub access is unavailable:
+  - **All modes**: `BundleMRS.7z` (from `MetaCubeX/meta-rules-dat` releases) + initial provider fetch capability/cache.
+  - **Smart + `prefer-asn: true`**: `<HomeDir>/ASN.mmdb` (otherwise auto-downloaded on init).
+  - **Smart + `uselightgbm: true`**: `<HomeDir>/Model.bin` (otherwise auto-downloaded on init).
+- Validate the candidate config against the real HomeDir with the **target** binary (`<target-mihomo> -t -d <HomeDir> -f <candidate.yaml>`). Use normal `sudo`/Polkit prompts—never ask for passwordless `sudo`.
+- Do not run a second Mihomo instance on alternate ports while an existing TUN is active; follow render → validate → back up → replace → verify.
 
 ### 5. Deploy safely
 
 Follow `deploy/<platform>/README.md` (`linux`, `macos`, `windows`, or `openclash`) and `deploy/core-selection.md`:
-- Back up any working config (and working binary when switching cores) before replacing it, and prefer atomic replacement after validation.
-- Keep deployed config filename stable (`config.yaml`) so `cache.db` selections and Smart statistics remain intact across updates.
-- Reuse existing system services (such as distro `systemd` units and drop-ins) when migrating rather than overwriting them; when using Smart on a distro with package-managed Mihomo, prevent package updates from silently overwriting the Smart binary (see `deploy/core-selection.md`). Restart an already-running service instead of relying on `enable --now`.
-- Stop any conflicting TUN or DNS manager before activating a different client, while keeping its installation and configuration intact until the new setup has been verified.
-- Establish a rollback path and confirm before switching network-critical services if an active remote session could be interrupted.
-- On OpenClash, preserve existing firewall, Dnsmasq, LAN bypass, and DHCP settings, and inspect OpenClash's generated runtime YAML rather than treating the rendered source as final.
+- Back up all aligned rollback pieces before replacing: live `config.yaml`, plus binary and service definition (`systemd` drop-in, `launchd` plist, or WinSW XML) when switching cores.
+- Keep the deployed filename stable (`config.yaml`) so `cache.db` selections and Smart statistics persist across updates.
+- Reuse existing system services when migrating; on distros with package-managed Mihomo, isolate Smart via `/usr/local/bin/mihomo-smart` + `systemd` drop-in (or hold the package) so updates do not overwrite Smart. Restart active services rather than relying on `enable --now`.
+- Stop conflicting TUN/DNS managers before activating Mihomo, keeping them installed until live verification passes. Confirm before interrupting an active remote session.
+- On OpenClash, preserve firewall/Dnsmasq/LAN bypass/DHCP settings and inspect OpenClash's generated runtime YAML.
 
 ### 6. Verify actual operation
 
-`mihomo -t` only checks syntax and is not live verification. Verify as applicable:
+`mihomo -t` validates configuration parsing and initializes required local resources (which may download `ASN.mmdb` or `Model.bin`), but does **not** verify live traffic, DNS, TUN routing, or proxy usability. Verify as applicable:
 - Service is active and survives reload/restart.
-- Inspect available node regions after loading providers; adapt `region-filters` and default selections in the private config to match real available regions (do not mislabel unrelated regions as fixed-country egress).
-- DNS resolution and normal browsing work.
-- Domestic sites and supported CN downloads take `DIRECT`.
-- Overseas traffic uses the proxy, and AI services hit their intended egress groups.
-- LAN and VPN access still work.
-- Zashboard opens (`http://127.0.0.1:9090/ui/` on desktop, or the router's configured OpenClash controller address on gateways) with loaded providers and rulesets.
-- If **Smart** is enabled, verify `GET /version` reports the Smart core, check `GET /group/weights` (note empty weights before traffic accumulates are normal), and verify AI UDP/QUIC behavior.
-- On macOS, verify TUN DNS registration and clean restoration on stop, network switching, Captive Portal, and sleep/wake before retiring the previous GUI client.
-- On Windows, verify service startup, folder ACLs, TUN routing, and reboot persistence.
-- On OpenClash, validate against the router's installed Smart binary and runtime config (confirming plugin Smart overrides do not conflict with rendered groups).
+- Adapt `region-filters` and `default-selected` to real available node regions (do not mislabel unrelated regions as fixed-country egress).
+- DNS resolution, browsing, domestic `DIRECT` (including CN downloads), overseas proxy, AI egress, and LAN/VPN access work.
+- Zashboard opens (`http://127.0.0.1:9090/ui/` on desktop, or router controller URL on gateways) with loaded providers and rulesets.
+- If **Smart** is enabled: confirm `GET /version` reports Smart, check `GET /group/weights` (empty weights before traffic accumulates do not alone prove failure), and verify AI UDP/QUIC behavior.
+- On macOS: verify `dns-mode: native` registration/restoration (`scutil --dns`), Wi-Fi switch, Captive Portal, and sleep/wake before retiring the previous GUI client.
+- On Windows: verify service startup, NTFS ACLs, TUN routing, and reboot persistence.
+- On OpenClash: validate with the router's actual core binary/HomeDir and inspect generated runtime YAML (confirming plugin Smart overrides do not conflict with rendered groups).
 
 Never claim untested behavior has been verified.
 

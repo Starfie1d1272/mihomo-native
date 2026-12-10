@@ -13,15 +13,14 @@ Operational guide for inspecting, troubleshooting, and maintaining a local Mihom
 - **Deployment guide**: `https://github.com/Starfie1d1272/mihomo-unified-config/blob/main/AGENTS.md`
 - **Routing policy**: `https://github.com/Starfie1d1272/mihomo-unified-config/blob/main/POLICY.md`
 
-When updating configurations, locate the user's existing local checkout of `mihomo-unified-config` and private `devices.local.yaml`—run `render.py` from that checkout rather than from the user's current development workspace. If the project is not installed yet, follow the deployment guide above.
+Locate the user's local checkout of `mihomo-unified-config` and private `devices.local.yaml` before updating—prefer local checkout files (including `skills/mihomo/SKILL.md` and `deploy/core-selection.md`) over an older global copy; if no local checkout exists, read `deploy/core-selection.md` from the repository URL above. If not installed yet, follow `AGENTS.md`.
 
 ## Operating Principles
 
-- Inspect effective runtime configuration, controller state, and live connections before making changes—not only the source YAML (OpenClash in particular may modify config during startup).
-- Distinguish configured group selection (`now`), actual connection chains, and observed public egress; they are related but not interchangeable.
-- Carry out explicitly requested changes directly (such as switching a group's node or reloading config). Confirm first if an operation could interrupt an active remote session or affect other devices.
-- Keep subscription URLs, tokens, and controller secrets out of logs and reports.
-- Verify the result after applying changes.
+- Inspect live runtime state (service, Controller, connections)—not only source YAML (OpenClash may override runtime config/Smart settings).
+- Distinguish `now`, live connection chains, and public egress; they are not interchangeable.
+- Check `GET /version` and binary install channel before upgrading or changing `core`—never silently overwrite Smart with official `release`.
+- Execute explicit local requests directly; confirm before interrupting an active SSH/RDP session or affecting other devices. Keep secrets/tokens out of logs and reports, and verify after changes.
 
 ## Controller API & Diagnostic Workflows
 
@@ -34,33 +33,23 @@ Query the local Mihomo External Controller (`http://127.0.0.1:9090` by default o
    - `GET /providers/proxies` and `GET /providers/rules` to verify subscriptions and `.mrs` rulesets loaded cleanly.
    - `GET /rules` to inspect active routing rules.
    - `GET /proxies` (fetch the full JSON and look up group names locally to avoid URL-encoding errors on names containing `/`, spaces, CJK, or emoji such as `ChatGPT/Codex`).
-   - **Smart weight & cache inspection** (when running Smart core):
-     - `GET /group/weights` and `GET /group/<encoded-name>/weights` return cached node rankings (empty weights mean data has not accumulated yet, not that nodes are down).
-     - `DELETE /proxies/<encoded-name>` unpins a manual override on an auto group (`smart` / `url-test`).
-     - `POST /cache/smart/flush` (or `POST /cache/smart/flush/<config>`) clears Smart statistics cache when needed.
-   - **Delay testing scope** (URL-encode all path segments and pass `url` + `timeout` query parameters):
-     - Global proxy or group: `GET /proxies/<encoded-name>/delay?url=...&timeout=5000`
-     - Group batch delay: `GET /group/<encoded-name>/delay?url=...&timeout=5000` — **not strictly read-only**: on Smart/URL-Test auto groups it clears manual pinned selections before probing.
-     - Individual node inside a Proxy Provider: `GET /providers/proxies/<encoded-provider>/<encoded-node>/healthcheck?url=...&timeout=5000` (provider-backed nodes may return `Resource not found` on `/proxies/<name>/delay`).
-   - Switching a `select` or `smart` group uses `PUT /proxies/<urlencoded-group>` with `{"name": "<node>"}` (`PATCH` returns `405`).
-3. **Egress, DNS & slow-download checks**:
-   - Inspect the full connection chain in `GET /connections` (`rule` and `rulePayload` show why it routed there). For ordinary single-hop proxies, `chains[0]` identifies the dialed leaf node and `chains[-1]` is usually the outermost group (the leaf node name does not guarantee a specific public egress IP). In automatic mode, Smart's `now` reports `"Smart - Select"` (it shows a concrete node name only when manually pinned).
-   - Pair `GET /dns/query?name=<domain>&type=A` with `GET /connections`—a single DNS query does not always match the final IP used by an application.
-4. **Hung long connections (WebSocket / SSE / gRPC stalls)**:
-   - When an existing stream hangs after a node issue or switch, first check whether *new* connections also fail; if new connections succeed and only an older stream is stuck, locate that entry in `GET /connections` and close only its ID via `DELETE /connections/<id>` instead of dropping all connections or restarting the core.
-   - On Smart core, distinguish `DELETE /connections/<id>` (plain close/reconnect) from `DELETE /connections/smart/<id>` (marks the node poorly performing/blocked for Smart before closing—use only when intentionally penalizing the current node).
-5. **Updating local configuration & core**:
-   - In the local `mihomo-unified-config` checkout, pull updates if needed, re-render only the local target (`render.py --devices <private-spec> --target <device>`), validate with the **active target binary** (`mihomo -t -d <HomeDir> -f <config.yaml>`), apply, and reload or restart the service.
-   - **Core upgrades**: check `GET /version` and installation source first (see `deploy/core-selection.md`). Never upgrade a Smart core via `channel=release` (which downloads official standard Mihomo and breaks `type: smart` configs), and never use the built-in updater to overwrite package-manager-owned binaries.
-   - When shared configuration or rendering logic changed, remind the user to regenerate and apply the configuration on other affected devices.
+   - **Smart inspection & control** (Smart core): `GET /group/weights` & `GET /group/<encoded-name>/weights` (empty weights mean traffic has not accumulated or ranking cache is not ready—not proof of node failure); `DELETE /proxies/<encoded-name>` unpins an auto group; `POST /cache/smart/flush` (or `/<config>`) clears Smart cache.
+   - **Delay testing** (URL-encode all path segments, pass `url` + `timeout`): `/proxies/<name>/delay`, `/group/<name>/delay` (**not read-only**: clears manual pins on Smart/URL-Test auto groups before probing), or `/providers/proxies/<provider>/<node>/healthcheck` (provider nodes may return `Resource not found` on `/proxies/<name>/delay`).
+   - Switch `select` / `smart` groups via `PUT /proxies/<urlencoded-group>` with `{"name": "<node>"}` (`PATCH` returns `405`).
+3. **Egress, DNS & slow downloads**:
+   - Check `GET /connections` (`rule`, `rulePayload`; for single-hop proxies `chains[0]` is the dialed leaf node and `chains[-1]` is the outermost group—leaf name alone does not guarantee public IP). In auto mode, Smart's `now` reports `"Smart - Select"` (shows node name only when pinned).
+   - Pair `GET /dns/query?name=<domain>&type=A` with `GET /connections`.
+4. **Hung long connections (WS / SSE / gRPC)**:
+   - Verify whether *new* connections succeed; if only an old stream is stuck, close only its ID via `DELETE /connections/<id>` rather than restarting the core. On Smart, use `DELETE /connections/smart/<id>` only when intentionally penalizing/marking the current node as blocked.
+5. **Updating config & core**:
+   - Pull (`git pull --ff-only`) in the local checkout, render only the local target (`render.py --devices <private-spec> --target <device>`), validate with the **active target binary** (`<binary> -t -d <HomeDir> -f <candidate.yaml>`), apply, and reload/restart. Remind the user to update other affected devices when shared settings changed.
+   - **Core upgrades**: check `GET /version` and install source first (see `deploy/core-selection.md` in local checkout or repo). Never upgrade Smart via `channel=release` (replaces with official Mihomo and breaks `type: smart`), and never run the built-in updater over package-manager-owned binaries.
 
 ## Multi-Device Configuration
 
-- Locate the existing private configuration source (e.g. a private Git repo or local directory) and the public `mihomo-unified-config` checkout before syncing or updating; prefer `git pull --ff-only` when pulling.
-- Distinguish temporary local switches (`PUT /proxies/...`) from persistent configuration changes in `devices.local.yaml`.
-- Account for `profile.store-selected: true` and shared `cache.db`: Mihomo restores cached selections on reload (which can override an updated `default-selected`), and Smart stores its `smart_stats` bucket inside `cache.db` keyed by config filename + group + target + node. Keep deployed config filenames stable (`config.yaml`), apply immediate switches via `PUT /proxies/...` when needed, and **never delete or sync `cache.db` across devices**.
-- Render, validate, and apply changes only to the affected targets (for OpenClash gateways, render on the main machine and upload rather than installing Git/Python on the router).
-- Report which devices were updated (including public/private commit SHAs when available) and which affected devices still need to apply the changes.
+- Reuse the existing private config repo/directory and public checkout; pull with `git pull --ff-only`. Distinguish temporary switches (`PUT /proxies/...`) from persistent `devices.local.yaml` edits.
+- `profile.store-selected: true` restores cached selections on reload (overriding updated `default-selected`), and Smart stores `smart_stats` inside `cache.db` keyed by config filename + group + target + node. Keep deployed filenames stable (`config.yaml`), apply immediate switches via `PUT /proxies/...`, and **never delete or sync `cache.db` across devices**.
+- Render and apply only affected targets (render OpenClash configs on the main machine and upload). Report updated devices, commit SHAs, and remaining affected devices.
 
 ## Practical Pitfalls
 

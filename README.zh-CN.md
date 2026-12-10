@@ -26,7 +26,7 @@
 - **标准 Mihomo**（[MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases)）：官方稳定版配合基于延迟的 `url-test` 自动优选，维护省心、行为可预测，适合通过系统包管理器自动更新。
 - **Mihomo Smart**（[vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha)）：滚动 Alpha 分支，结合历史连接质量、目标网络（ASN）与可选 `policy-priority` 节点权重进行智能选路，适合多节点环境下进一步优化真实吞吐与可用性。
 
-两种内核共享完全相同的分流规则、DNS 策略、固定出口和 Zashboard 管理方式。首次部署时，Agent 会根据当前网络环境介绍两种方案并由你选择。详见 [`deploy/core-selection.md`](./deploy/core-selection.md)。
+两种内核共享同一套分流规则、DNS 策略、固定出口和 Zashboard 管理方式，自动选路及部分协议能力判断（如 UDP）由所选内核决定。首次部署时，Agent 会根据当前网络环境介绍两种方案并由你选择。详见 [`deploy/core-selection.md`](./deploy/core-selection.md)。
 
 ## 快速开始
 

@@ -52,29 +52,39 @@ providers:
       additional-prefix: "[ProviderC] "
 
 roles:
+  # Nodes eligible for automatic region selection and background health checks.
+  # Prefer reliable flat-rate providers suitable for periodic probes.
   automatic:
     - provider-a
+  # User-selected nodes for Claude (manual-only) and AI/fixed-egress options.
+  # Manual-only providers must keep `health-check.enable: false`.
   manual:
     - provider-b
+  # Optional backup pool exposed only in manual/fixed-egress selectors (never auto-probed).
   reserve:
     - provider-c
 
 # Optional controller API secret (set a strong random string in your private devices.local.yaml)
 # secret: "replace-with-random-secret"
 
+# Initial preferred node for a business group (e.g. `Claude: "[ProviderB] JP-01"`).
+# Existing valid selections in cache.db take precedence on reload; use the Controller API
+# (`PUT /proxies/<group>`) to apply an immediate switch on existing devices.
 default-selected: {}
 
 devices:
   linux:
     kind: client
     # Optional core selection: `standard` (default, MetaCubeX/mihomo + url-test) or `smart` (vernesong/mihomo).
+    # `region-group-defaults.type` and Smart-only keys must match `core` (render.py rejects conflicts).
     # core: smart
     # Optional Smart-only tuning (applied on top of the Smart baseline when `core: smart`):
     # - `policy-priority`: matches node name/regex (first match wins, positive factor only; >1 raises priority,
     #   <1 lowers priority; some selection paths compare priority before latency).
     # - `prefer-asn: true` (default in Smart): auto-downloads <HomeDir>/ASN.mmdb and may trigger extra DNS lookups.
-    # - `uselightgbm: false` (default): Smart still learns from live traffic without LightGBM.
+    # - `uselightgbm: false` (default): Smart still adapts to live traffic when disabled; enable only for A/B comparison.
     # - `collectdata: false` (default): keep false unless collecting training CSVs (logs visited targets).
+    # - `tolerance: 50` (inherited from base.yaml): starting value; preserves existing ordering within 50ms in Smart.
     # region-group-defaults:
     #   policy-priority: "IEPL:1.15"
     # Preserve legacy local proxy listeners if existing local tools depend on them:

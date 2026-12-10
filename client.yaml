@@ -108,19 +108,8 @@ listeners:
     listen: 127.0.0.1
     proxy: 固定出口·德国
 
-# Default region-group parameters for `core: standard` (desktop default).
-# Setting `core: smart` on a client device overlays Smart defaults (`type: smart`,
-# `prefer-asn: true`, `uselightgbm: false`, `collectdata: false`) while preserving shared
-# health-check settings and `tolerance: 50`.
-region-group-defaults:
-  type: url-test
-  url: https://www.cloudflare.com/robots.txt
-  tolerance: 50
-  interval: 300
-  timeout: 5000
-  max-failed-times: 3
-  expected-status: 200
-  lazy: true
-
+# Desktop clients default to `core: standard` (url-test) and inherit shared probe
+# defaults from base.yaml. Set `core: smart` per device in devices.local.yaml to
+# switch the 5 hidden region groups to Smart.
 enable-ads-rule: false
 enable-fixed-egress-groups: true

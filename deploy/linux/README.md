@@ -10,30 +10,41 @@
 
 ## Path A: Migrating an Existing Mihomo systemd Service
 
-1. Inspect the active unit (`systemctl cat mihomo`) to confirm the actual binary path (`ExecStart`), HomeDir (`-d`), and any existing drop-in overrides. Keep the distro unit and drop-ins intact.
-2. Back up the current live config, validate the **candidate** file against the real HomeDir **before** replacing it, then install atomically with `0600` permissions:
+1. Inspect the active unit (`systemctl cat mihomo`) to confirm the actual binary path (`ExecStart`), HomeDir (`-d`), and any existing drop-in overrides. Keep the distro unit intact.
+   - If switching to **Smart** via an isolated binary (`/usr/local/bin/mihomo-smart`), add a `systemd` drop-in (`sudo systemctl edit mihomo`) while preserving any existing flags from the distro unit:
+
+     ```ini
+     [Service]
+     ExecStart=
+     ExecStart=/usr/local/bin/mihomo-smart -d /etc/mihomo
+     ```
+
+2. Back up the current live config (and binary/drop-in when switching cores), validate the **candidate** file with the **target** binary (`MIHOMO_BIN=/usr/bin/mihomo` for Standard or `/usr/local/bin/mihomo-smart` for Smart) **before** replacing it, then install atomically with `0600` permissions:
 
    ```bash
+   MIHOMO_BIN=/usr/bin/mihomo  # or /usr/local/bin/mihomo-smart for core: smart
    sudo cp -a /etc/mihomo/config.yaml /etc/mihomo/config.yaml.bak
    sudo install -m 600 dist/linux.yaml /etc/mihomo/config.yaml.new
-   sudo /usr/bin/mihomo -t -d /etc/mihomo -f /etc/mihomo/config.yaml.new && \
+   sudo "$MIHOMO_BIN" -t -d /etc/mihomo -f /etc/mihomo/config.yaml.new && \
      sudo mv -f /etc/mihomo/config.yaml.new /etc/mihomo/config.yaml
    ```
 
-3. Restart the running service (`enable --now` does not reload an active service):
+3. Reload systemd if the drop-in changed, then restart the running service (`enable --now` does not reload an active service):
 
    ```bash
+   sudo systemctl daemon-reload
    sudo systemctl restart mihomo
    ```
 
 ## Path B: Fresh Install
 
-1. Create `/etc/mihomo`, place `BundleMRS.7z` inside it if needed for offline cold start, and copy your candidate config:
+1. Create `/etc/mihomo`, place `BundleMRS.7z` inside it if needed for offline cold start, and validate with your chosen target binary:
 
    ```bash
+   MIHOMO_BIN=/usr/bin/mihomo  # or /usr/local/bin/mihomo-smart for core: smart
    sudo install -d -m 755 /etc/mihomo
    sudo install -m 600 dist/linux.yaml /etc/mihomo/config.yaml.new
-   sudo /usr/bin/mihomo -t -d /etc/mihomo -f /etc/mihomo/config.yaml.new && \
+   sudo "$MIHOMO_BIN" -t -d /etc/mihomo -f /etc/mihomo/config.yaml.new && \
      sudo mv -f /etc/mihomo/config.yaml.new /etc/mihomo/config.yaml
    ```
 
@@ -70,7 +81,7 @@ sudo systemctl stop mihomo
 
 ## Uninstall / Rollback
 
-- **Migrated service**: restore `/etc/mihomo/config.yaml.bak` to `/etc/mihomo/config.yaml` and run `sudo systemctl restart mihomo`.
+- **Migrated service / core switch**: restore all three aligned pieces—`/etc/mihomo/config.yaml.bak` → `/etc/mihomo/config.yaml`, the previous binary (or remove/revert the Smart `systemd` drop-in and run `sudo systemctl daemon-reload`), then `sudo systemctl restart mihomo`.
 - **Fresh install**:
 
   ```bash
