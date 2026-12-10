@@ -25,7 +25,7 @@ Read the relevant files before making changes. Reuse `deploy/{platform}/README.m
 
 ### 1. Load repository knowledge & inspect the environment (Preflight)
 
-First locate an existing local checkout of `mihomo-native`; if none exists, clone `https://github.com/Starfie1d1272/mihomo-native.git` to a sensible workspace directory.
+First locate an existing local checkout by its Git remote rather than directory name (including the former `mihomo-unified-config` checkout; reuse it and update its remote URL to `mihomo-native` if needed). If none exists, clone `https://github.com/Starfie1d1272/mihomo-native.git` to a sensible workspace directory.
 
 For **first-time deployment or migration**, read `skills/mihomo/SKILL.md`, `deploy/core-selection.md`, and `devices.example.yaml` into context before preflight and recommendations (for repo tasks, the in-repo `SKILL.md` takes precedence over any older global copy). For **routine updates or diagnostics**, load only the task-relevant files (typically `skills/mihomo/SKILL.md` plus the private spec or target platform guide).
 

@@ -43,7 +43,7 @@ devices:
 Smart publishes rolling Alpha builds under [vernesong/mihomo `Prerelease-Alpha`](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (note: the latest `Alpha` branch HEAD may be ahead of the latest published release asset). Enumerate the actual release assets for your exact CPU architecture (`amd64` / `arm64`) and verify SHA256 against `checksums.txt` before running the binary:
 
 - **Linux**: `.gz`, `.deb`, `.rpm`, and Arch `.pkg.tar.zst` assets are published directly on `Prerelease-Alpha`. To avoid package managers (`pacman`, `apt`, `dnf`) silently replacing Smart with official Mihomo—or to make A/B rollback trivial—you can either install Smart to `/usr/local/bin/mihomo-smart` and point a `systemd` drop-in (`systemctl edit mihomo`) at it, or hold/ignore the distro `mihomo` package if using the upstream package.
-- **macOS**: `mihomo-darwin-arm64-alpha-smart-{sha}.gz` (Apple Silicon) and `mihomo-darwin-amd64-alpha-smart-{sha}.gz` (Intel). Install to `/usr/local/bin/mihomo` (or `/usr/local/bin/mihomo-smart` and update `ProgramArguments` in `com.mihomo.daemon.plist`) so `brew upgrade` does not overwrite it.
+- **macOS**: `mihomo-darwin-arm64-alpha-smart-{sha}.gz` (Apple Silicon) and `mihomo-darwin-amd64-alpha-smart-{sha}.gz` (Intel). Keep the standalone binary separated from Homebrew-managed paths (see [`macos/README.md`](./macos/README.md)) and update `ProgramArguments` in `com.mihomo.daemon.plist` to match.
 - **Windows**: `mihomo-windows-amd64-alpha-smart-{sha}.zip` and `mihomo-windows-arm64-alpha-smart-{sha}.zip`. Replace `C:\ProgramData\mihomo\mihomo.exe` while the WinSW service is stopped.
 - **OpenWrt**: Managed via OpenClash's Smart-capable `clash_meta` core.
 

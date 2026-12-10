@@ -13,7 +13,7 @@ Operational guide for inspecting, troubleshooting, and maintaining a local Mihom
 - **Deployment guide**: `https://github.com/Starfie1d1272/mihomo-native/blob/main/AGENTS.md`
 - **Routing policy**: `https://github.com/Starfie1d1272/mihomo-native/blob/main/POLICY.md`
 
-Locate the user's local checkout of `mihomo-native` and private `devices.local.yaml` before updating—prefer local checkout files (including `skills/mihomo/SKILL.md` and `deploy/core-selection.md`) over an older global copy; if no local checkout exists, read `deploy/core-selection.md` from the repository URL above. If not installed yet, follow `AGENTS.md`.
+Locate the user's local checkout by its Git remote rather than directory name (including a former `mihomo-unified-config` checkout—reuse it and update its remote URL if needed) alongside their private `devices.local.yaml` before updating; prefer local checkout files (including `skills/mihomo/SKILL.md` and `deploy/core-selection.md`) over an older global copy. If no local checkout exists, read `deploy/core-selection.md` from the repository URL above, or follow `AGENTS.md` if not installed yet.
 
 ## Operating Principles
 
