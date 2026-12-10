@@ -1,0 +1,151 @@
+# Shared canonical policy (single source of truth for all desktop clients & gateways)
+# Consumed by render.py together with client.yaml / gateway.yaml and a device profile.
+
+mode: rule
+log-level: info
+unified-delay: true
+tcp-concurrent: true
+find-process-mode: off
+
+profile:
+  store-selected: true
+  store-fake-ip: true
+
+rule-anchor:
+  domain: &mrs_domain
+    type: http
+    behavior: domain
+    format: mrs
+    interval: 86400
+  ip: &mrs_ip
+    type: http
+    behavior: ipcidr
+    format: mrs
+    interval: 86400
+
+rule-providers:
+  private:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/private.mrs
+    path-in-bundle: geo/geosite/private.mrs
+  private-ip:
+    <<: *mrs_ip
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/private.mrs
+    path-in-bundle: geo/geoip/private.mrs
+  ntp:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ntp.mrs
+    path-in-bundle: geo/geosite/category-ntp.mrs
+  stun:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-stun.mrs
+    path-in-bundle: geo/geosite/category-stun.mrs
+  openai:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.mrs
+    path-in-bundle: geo/geosite/openai.mrs
+  anthropic:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/anthropic.mrs
+    path-in-bundle: geo/geosite/anthropic.mrs
+  google-cn:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google-cn.mrs
+    path-in-bundle: geo/geosite/google-cn.mrs
+  youtube:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/youtube.mrs
+    path-in-bundle: geo/geosite/youtube.mrs
+  google:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs
+    path-in-bundle: geo/geosite/google.mrs
+  ai-non-cn:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ai-!cn.mrs
+    path-in-bundle: geo/geosite/category-ai-!cn.mrs
+  tiktok:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/tiktok.mrs
+    path-in-bundle: geo/geosite/tiktok.mrs
+  ads:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ads.mrs
+    path-in-bundle: geo/geosite/category-ads.mrs
+  steam-cn:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/steam@cn.mrs
+    path-in-bundle: geo/geosite/steam@cn.mrs
+  game-download-cn:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-game-platforms-download@cn.mrs
+    path-in-bundle: geo/geosite/category-game-platforms-download@cn.mrs
+  games-cn:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-games@cn.mrs
+    path-in-bundle: geo/geosite/category-games@cn.mrs
+  nvidia-cn:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/nvidia@cn.mrs
+    path-in-bundle: geo/geosite/nvidia@cn.mrs
+  microsoft-cn:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/microsoft@cn.mrs
+    path-in-bundle: geo/geosite/microsoft@cn.mrs
+  apple-cn:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple-cn.mrs
+    path-in-bundle: geo/geosite/apple-cn.mrs
+  cn-domain:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs
+    path-in-bundle: geo/geosite/cn.mrs
+  cn-ip:
+    <<: *mrs_ip
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs
+    path-in-bundle: geo/geoip/cn.mrs
+
+region-filters:
+  hk: "香港|HK|🇭🇰"
+  jp: "日本|东京|大阪|JP|🇯🇵"
+  sg: "新加坡|狮城|SG|🇸🇬"
+  us: "美国|美西|美东|洛杉矶|圣何塞|西雅图|US|🇺🇸|🇺🇲"
+  de: "德国|法兰克福|DE|🇩🇪"
+  claude: "美国|日本|德国|US|JP|DE|🇺🇸|🇺🇲|🇯🇵|🇩🇪"
+  google: "美国|新加坡|US|SG|🇺🇸|🇺🇲|🇸🇬"
+  openai: "日本|美国|JP|US|🇯🇵|🇺🇸|🇺🇲"
+  ai-general: "日本|新加坡|美国|JP|SG|US|🇯🇵|🇸🇬|🇺🇸|🇺🇲"
+
+rule-sections:
+  local:
+    - RULE-SET,private,DIRECT
+    - RULE-SET,private-ip,DIRECT,no-resolve
+
+  service:
+    - RULE-SET,openai,ChatGPT/Codex
+    - AND,((RULE-SET,openai),(NETWORK,UDP)),REJECT
+    - RULE-SET,google-cn,DIRECT
+    - RULE-SET,youtube,香港优选
+    - RULE-SET,google,Google
+    - AND,((RULE-SET,google),(NETWORK,UDP)),REJECT
+    - RULE-SET,anthropic,Claude
+    - AND,((RULE-SET,anthropic),(NETWORK,UDP)),REJECT
+    - RULE-SET,ai-non-cn,AI普通服务
+    - AND,((RULE-SET,ai-non-cn),(NETWORK,UDP)),REJECT
+    - RULE-SET,tiktok,日本优选
+
+  ads:
+    - RULE-SET,ads,REJECT
+
+  direct:
+    - RULE-SET,steam-cn,DIRECT
+    - RULE-SET,game-download-cn,DIRECT
+    - RULE-SET,games-cn,DIRECT
+    - RULE-SET,nvidia-cn,DIRECT
+    - RULE-SET,microsoft-cn,DIRECT
+    - RULE-SET,apple-cn,DIRECT
+    - RULE-SET,cn-domain,DIRECT
+    - RULE-SET,cn-ip,DIRECT
+
+  final:
+    - MATCH,国外流量

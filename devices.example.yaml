@@ -1,0 +1,103 @@
+# Neutral example device & provider specification.
+# Copy to a private location outside this public repo (e.g. Knowledge_Base/Proxy/devices.local.yaml)
+# and fill in your real subscription URLs and local network exceptions.
+
+providers:
+  provider-a:
+    type: http
+    url: "https://example.com/sub/provider-a"
+    path: "./providers/provider-a.yaml"
+    interval: 3600
+    exclude-filter: "免费|下载|到期|剩余|流量|套餐|维护"
+    health-check:
+      enable: true
+      url: https://www.cloudflare.com/robots.txt
+      interval: 300
+      lazy: true
+    override:
+      additional-prefix: "[ProviderA] "
+
+  provider-b:
+    type: http
+    url: "https://example.com/sub/provider-b"
+    path: "./providers/provider-b.yaml"
+    interval: 3600
+    exclude-filter: "剩余流量|套餐到期"
+    health-check:
+      enable: false
+    override:
+      additional-prefix: "[ProviderB] "
+
+  provider-c:
+    type: http
+    url: "https://example.com/sub/provider-c"
+    path: "./providers/provider-c.yaml"
+    interval: 3600
+    header:
+      User-Agent:
+        - "clash-verge/v2.5.10"
+    exclude-filter: "剩余|到期"
+    health-check:
+      enable: false
+    override:
+      additional-prefix: "[ProviderC] "
+
+roles:
+  automatic:
+    - provider-a
+  manual:
+    - provider-b
+  reserve:
+    - provider-c
+
+default-selected: {}
+
+devices:
+  linux:
+    kind: client
+    tun:
+      auto-redirect: true
+      dns-mode: hijack
+      strict-route: true
+    extra-fake-ip-filter:
+      - "vpn.example.com"
+      - "+.vpn.example.com"
+
+  windows:
+    kind: client
+    tun:
+      dns-mode: hijack
+      strict-route: true
+      route-exclude-address:
+        - 192.168.0.0/16
+        - "::/0"
+    extra-fake-ip-filter:
+      - "vpn.example.com"
+      - "+.vpn.example.com"
+
+  macos:
+    kind: client
+    tun:
+      dns-mode: native
+    dns:
+      nameserver-policy:
+        "rule-set:private":
+          - "dhcp://en0"
+    extra-fake-ip-filter:
+      - "vpn.example.com"
+      - "+.vpn.example.com"
+
+  gateway-home:
+    kind: gateway
+    extra-rules:
+      - DOMAIN-KEYWORD,synology,DIRECT
+      - DOMAIN-KEYWORD,quickconnect,DIRECT
+      - DST-PORT,6881-6889,DIRECT
+      - DST-PORT,51413,DIRECT
+    cn-ip-no-resolve: true
+
+  gateway-dorm:
+    kind: gateway
+    ipv6: false
+    geodata-loader: memconservative
+    cn-ip-no-resolve: true

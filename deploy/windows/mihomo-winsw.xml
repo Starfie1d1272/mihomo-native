@@ -1,0 +1,13 @@
+<service>
+  <id>mihomo</id>
+  <name>Mihomo Proxy Core</name>
+  <description>Native Mihomo core service (mihomo-unified-config)</description>
+  <executable>%BASE%\mihomo.exe</executable>
+  <arguments>-d "%BASE%"</arguments>
+  <startmode>Automatic</startmode>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>3</keepFiles>
+  </log>
+  <onfailure action="restart" delay="5 sec"/>
+</service>

@@ -1,0 +1,17 @@
+# Shared OpenClash gateway baseline (home / dorm routers)
+# OpenClash manages TUN, Dnsmasq, firewall and LAN bypass; this layer supplies business policy.
+
+lgbm-auto-update: false
+
+region-group-defaults:
+  type: smart
+  url: https://www.cloudflare.com/robots.txt
+  interval: 300
+  lazy: true
+  policy-priority: "IEPL:1.15"
+  prefer-asn: true
+  uselightgbm: false
+  collectdata: false
+
+enable-ads-rule: true
+enable-fixed-egress-groups: false

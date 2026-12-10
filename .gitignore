@@ -1,0 +1,31 @@
+# Rendered production configs & local overrides
+dist/
+*.local.yaml
+*.local.yml
+secrets.yaml
+secrets.yml
+credentials.yaml
+credentials.yml
+
+# Mihomo runtime caches & databases
+providers/
+ruleset/
+ui/
+cache.db
+*.mrs
+*.dat
+*.mmdb
+BundleMRS.7z
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
