@@ -46,12 +46,10 @@ dns:
   default-nameserver:
     - 223.5.5.5
     - 119.29.29.29
-  proxy-server-nameserver:
+  proxy-server-nameserver: &domestic_dns
     - "https://dns.alidns.com/dns-query#DIRECT"
     - "https://doh.pub/dns-query#DIRECT"
-  direct-nameserver:
-    - "https://dns.alidns.com/dns-query#DIRECT"
-    - "https://doh.pub/dns-query#DIRECT"
+  direct-nameserver: *domestic_dns
   direct-nameserver-follow-policy: true
   nameserver:
     - "https://1.1.1.1/dns-query#国外流量"
@@ -65,9 +63,7 @@ dns:
     "rule-set:openai":
       - "https://1.1.1.1/dns-query#ChatGPT/Codex"
       - "https://1.0.0.1/dns-query#ChatGPT/Codex"
-    "rule-set:google-cn":
-      - "https://dns.alidns.com/dns-query#DIRECT"
-      - "https://doh.pub/dns-query#DIRECT"
+    "rule-set:google-cn": *domestic_dns
     "rule-set:youtube":
       - "https://1.1.1.1/dns-query#香港优选"
       - "https://1.0.0.1/dns-query#香港优选"
@@ -77,9 +73,7 @@ dns:
     "rule-set:ai-non-cn":
       - "https://1.1.1.1/dns-query#AI普通服务"
       - "https://1.0.0.1/dns-query#AI普通服务"
-    "rule-set:cn-domain,steam-cn,game-download-cn,games-cn,nvidia-cn,microsoft-cn,apple-cn":
-      - "https://dns.alidns.com/dns-query#DIRECT"
-      - "https://doh.pub/dns-query#DIRECT"
+    "rule-set:cn-domain,steam-cn,game-download-cn,games-cn,nvidia-cn,microsoft-cn,apple-cn": *domestic_dns
 
 sniffer:
   enable: true

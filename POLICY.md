@@ -13,7 +13,7 @@
    - 规则格式：统一采用 Mihomo 原生 `.mrs` 二进制规则集，并声明 `path-in-bundle` 支持 `BundleMRS.7z` 离线冷启动。
    - 规则精简：已被上游完整覆盖的 AI 域名不再手工重复维护；下载优化优先使用国区集合（`steam@cn`、`category-game-platforms-download@cn`、`nvidia@cn`、`microsoft@cn`、`apple-cn`）。
 3. **防探活泄露边界**：
-   - 处于 `manual` / `reserve` 角色的按量或固定出口订阅，强制 `health-check.enable: false`。
+   - 仅承担 `manual` / `reserve` 角色（不同时属于 `automatic`）的按量或固定出口订阅，强制 `health-check.enable: false`；是否允许后台探活取决于该 Provider 是否承担 `automatic` 角色，而非是否同时被手动组引用。
    - 引用 `manual` / `reserve` 的 `select` 策略组严禁声明 `url` 或 `interval`，防止内核反向注册周期健康检查。
 4. **AI 服务出口隔离与条件 UDP 守卫**：
    - 每条指向 `ChatGPT/Codex`、`Claude`、`Google`、`AI普通服务` 的规则后，紧跟同范围 `AND,((RULE-SET,<name>),(NETWORK,UDP)),REJECT`。
