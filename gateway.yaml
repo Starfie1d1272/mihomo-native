@@ -1,5 +1,6 @@
 # Shared OpenClash gateway baseline (home / dorm routers)
 # OpenClash manages TUN, Dnsmasq, firewall and LAN bypass; this layer supplies business policy.
+# Provider-specific tuning such as `policy-priority` belongs in private devices.local.yaml overrides.
 
 lgbm-auto-update: false
 
@@ -8,7 +9,6 @@ region-group-defaults:
   url: https://www.cloudflare.com/robots.txt
   interval: 300
   lazy: true
-  policy-priority: "IEPL:1.15"
   prefer-asn: true
   uselightgbm: false
   collectdata: false

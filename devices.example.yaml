@@ -50,6 +50,9 @@ roles:
   reserve:
     - provider-c
 
+# Optional controller API secret (set a strong random string in your private devices.local.yaml)
+# secret: "replace-with-random-secret"
+
 default-selected: {}
 
 devices:
@@ -59,6 +62,7 @@ devices:
       auto-redirect: true
       dns-mode: hijack
       strict-route: true
+    # Note: fake-ip-filter only disables Fake-IP; add extra-rules if the VPN endpoint must also force DIRECT.
     extra-fake-ip-filter:
       - "vpn.example.com"
       - "+.vpn.example.com"
@@ -68,9 +72,9 @@ devices:
     tun:
       dns-mode: hijack
       strict-route: true
+      # Optional route exclusions: 192.168.0.0/16 bypasses LAN; "::/0" bypasses IPv6 (not an IPv6 disable switch).
       route-exclude-address:
         - 192.168.0.0/16
-        - "::/0"
     extra-fake-ip-filter:
       - "vpn.example.com"
       - "+.vpn.example.com"
@@ -89,6 +93,9 @@ devices:
 
   gateway-home:
     kind: gateway
+    # Optional provider-specific Smart tuning (verify weight direction on your Smart core)
+    # region-group-defaults:
+    #   policy-priority: "IEPL:1.15"
     extra-rules:
       - DOMAIN-KEYWORD,synology,DIRECT
       - DOMAIN-KEYWORD,quickconnect,DIRECT

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import os
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,11 @@ ROOT = Path(__file__).resolve().parent
 def load_yaml(path: Path) -> dict[str, Any]:
     with path.open("r", encoding="utf-8") as fh:
         data = yaml.safe_load(fh)
-    return data or {}
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise SystemExit(f"Expected YAML mapping in {path}, got {type(data).__name__}")
+    return data
 
 
 def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -35,10 +40,56 @@ def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]
     return result
 
 
+def validate_spec(spec: dict[str, Any]) -> None:
+    """Validate provider roles, health-check boundaries, and device definitions."""
+    if not isinstance(spec, dict):
+        raise ValueError("Device spec must be a YAML mapping")
+
+    providers = spec.get("providers")
+    if not isinstance(providers, dict) or not providers:
+        raise ValueError("Device spec must define a non-empty 'providers' mapping")
+
+    roles = spec.get("roles")
+    if not isinstance(roles, dict):
+        raise ValueError("Device spec must define a 'roles' mapping")
+
+    for role_name in ("automatic", "manual", "reserve"):
+        members = roles.get(role_name, [])
+        if not isinstance(members, list):
+            raise ValueError(f"roles.{role_name} must be a list")
+        for p_name in members:
+            if p_name not in providers:
+                raise ValueError(f"roles.{role_name} references unknown provider '{p_name}'")
+
+    auto_set = set(roles.get("automatic", []))
+    manual_set = set(roles.get("manual", []))
+    reserve_set = set(roles.get("reserve", []))
+
+    if not auto_set:
+        raise ValueError("roles.automatic must contain at least one provider")
+    if not manual_set:
+        raise ValueError(
+            "roles.manual must contain at least one provider (Claude does not silently fall back to automatic)"
+        )
+
+    no_probe_only = (manual_set | reserve_set) - auto_set
+    for p_name in sorted(no_probe_only):
+        hc = providers[p_name].get("health-check", {})
+        if isinstance(hc, dict) and hc.get("enable", False):
+            raise ValueError(
+                f"Provider '{p_name}' is in manual/reserve role and must set health-check.enable: false"
+            )
+
+    devices = spec.get("devices")
+    if not isinstance(devices, dict) or not devices:
+        raise ValueError("Device spec must define a non-empty 'devices' mapping")
+
+
 def build_proxy_groups(
     base: dict[str, Any],
     profile: dict[str, Any],
     spec: dict[str, Any],
+    device: dict[str, Any],
 ) -> list[dict[str, Any]]:
     roles = spec.get("roles", {})
     auto_providers = list(roles.get("automatic", []))
@@ -50,7 +101,10 @@ def build_proxy_groups(
         base.get("region-filters", {}),
         spec.get("region-filters", {}),
     )
-    defaults = copy.deepcopy(profile.get("region-group-defaults", {}))
+    defaults = deep_merge(
+        profile.get("region-group-defaults", {}),
+        device.get("region-group-defaults", {}),
+    )
     default_selected = spec.get("default-selected", {})
 
     def apply_default_selected(group: dict[str, Any]) -> dict[str, Any]:
@@ -78,7 +132,7 @@ def build_proxy_groups(
             {
                 "name": "Claude",
                 "type": "select",
-                "use": manual_providers or auto_providers,
+                "use": manual_providers,
                 "filter": region_filters["claude"],
                 "empty-fallback": "REJECT",
             }
@@ -94,7 +148,8 @@ def build_proxy_groups(
                     "新加坡优选",
                     "香港优选",
                 ],
-                **({"use": manual_providers, "filter": region_filters["google"]} if manual_providers else {}),
+                "use": manual_providers,
+                "filter": region_filters["google"],
                 "empty-fallback": "REJECT",
             }
         ),
@@ -108,7 +163,8 @@ def build_proxy_groups(
                     "新加坡优选",
                     "美国优选",
                 ],
-                **({"use": manual_providers, "filter": region_filters["openai"]} if manual_providers else {}),
+                "use": manual_providers,
+                "filter": region_filters["openai"],
             }
         ),
         apply_default_selected(
@@ -121,7 +177,8 @@ def build_proxy_groups(
                     "美国优选",
                     "全网优选",
                 ],
-                **({"use": manual_providers, "filter": region_filters["ai-general"]} if manual_providers else {}),
+                "use": manual_providers,
+                "filter": region_filters["ai-general"],
             }
         ),
     ]
@@ -133,14 +190,13 @@ def build_proxy_groups(
             ("固定出口·日本", region_filters["jp"]),
             ("固定出口·德国", region_filters["de"]),
         ]
-        fixed_use = manual_and_reserve or auto_providers
         for name, flt in fixed_specs:
             groups.append(
                 apply_default_selected(
                     {
                         "name": name,
                         "type": "select",
-                        "use": fixed_use,
+                        "use": manual_and_reserve,
                         "filter": flt,
                         "empty-fallback": "REJECT",
                     }
@@ -148,6 +204,7 @@ def build_proxy_groups(
             )
 
     # 3. Hidden region capability groups (5 hidden groups, automatic pool only)
+    # Explicit empty-fallback: REJECT prevents Mihomo's default COMPATIBLE (DIRECT) leak.
     region_defs = [
         ("全网优选", None),
         ("香港优选", region_filters["hk"]),
@@ -156,7 +213,13 @@ def build_proxy_groups(
         ("美国优选", region_filters["us"]),
     ]
     for name, flt in region_defs:
-        group = {"name": name, **copy.deepcopy(defaults), "hidden": True, "use": auto_providers}
+        group = {
+            "name": name,
+            **copy.deepcopy(defaults),
+            "hidden": True,
+            "use": auto_providers,
+            "empty-fallback": "REJECT",
+        }
         if flt:
             group["filter"] = flt
         groups.append(group)
@@ -176,6 +239,7 @@ def build_proxy_groups(
                 "max-failed-times": 2,
                 "expected-status": "200",
                 "lazy": True,
+                "empty-fallback": "REJECT",
             },
             {
                 "name": "Google自动",
@@ -189,6 +253,7 @@ def build_proxy_groups(
                 "max-failed-times": 2,
                 "expected-status": "200-399",
                 "lazy": True,
+                "empty-fallback": "REJECT",
             },
         ]
     )
@@ -222,6 +287,7 @@ def build_rules(
 
 
 def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
+    validate_spec(spec)
     devices = spec.get("devices", {})
     if device_name not in devices:
         available = ", ".join(sorted(devices))
@@ -235,7 +301,6 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
     base = load_yaml(ROOT / "base.yaml")
     profile = load_yaml(ROOT / f"{kind}.yaml")
 
-    # Strip internal builder metadata keys
     base_clean = {
         k: v
         for k, v in base.items()
@@ -248,11 +313,20 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
     }
 
     extra_fake_ip = device.pop("extra-fake-ip-filter", [])
-    device_meta_keys = ("extra-rules", "enable-ads-rule", "cn-ip-no-resolve")
+    device_meta_keys = (
+        "extra-rules",
+        "enable-ads-rule",
+        "cn-ip-no-resolve",
+        "region-group-defaults",
+    )
     device_overrides = {k: v for k, v in device.items() if k not in device_meta_keys}
 
     config = deep_merge(base_clean, profile_clean)
     config = deep_merge(config, device_overrides)
+
+    # Allow top-level controller secret injection from private spec
+    if "secret" not in config and spec.get("secret"):
+        config["secret"] = spec["secret"]
 
     if extra_fake_ip and isinstance(config.get("dns"), dict):
         flt = list(config["dns"].get("fake-ip-filter", []))
@@ -262,10 +336,9 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
         config["dns"]["fake-ip-filter"] = flt
 
     config["proxy-providers"] = copy.deepcopy(spec.get("providers", {}))
-    config["proxy-groups"] = build_proxy_groups(base, profile, spec)
+    config["proxy-groups"] = build_proxy_groups(base, profile, spec, device)
     config["rules"] = build_rules(base, profile, device)
 
-    # Order top-level keys cleanly for readability
     ordered: dict[str, Any] = {}
     preferred_order = [
         "mode",
@@ -279,6 +352,8 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
         "find-process-mode",
         "profile",
         "external-controller",
+        "secret",
+        "external-controller-cors",
         "external-ui",
         "external-ui-url",
         "tun",
@@ -321,6 +396,7 @@ def main() -> None:
     args = parser.parse_args()
 
     spec = load_yaml(args.devices)
+    validate_spec(spec)
     targets = args.target or list(spec.get("devices", {}).keys())
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -336,6 +412,8 @@ def main() -> None:
                 sort_keys=False,
                 width=120,
             )
+        if os.name == "posix":
+            os.chmod(out_path, 0o600)
         print(f"Rendered {out_path}")
 
 

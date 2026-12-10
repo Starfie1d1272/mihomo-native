@@ -1,10 +1,13 @@
-# Windows Native Deployment (WinSW)
+# Windows Deployment (Native Mihomo + WinSW)
 
-1. Place official Mihomo (v1.19.33+, renamed to `mihomo.exe`), `winsw.exe`, `deploy/windows/mihomo-winsw.xml`, and rendered `windows.yaml` (as `config.yaml`) in the same folder (optionally add `BundleMRS.7z` for offline cold start).
-2. From an elevated PowerShell prompt in that folder:
+1. Place `mihomo.exe` (`>= v1.19.33`), `dist/windows.yaml` (renamed to `config.yaml`), `deploy/windows/mihomo-winsw.xml`, and `WinSW-x64.exe` (renamed to `mihomo-winsw.exe`) in `C:\ProgramData\mihomo\`.
+2. In an elevated PowerShell window, validate the config **before** installing the service:
 
-    .\winsw.exe install mihomo-winsw.xml
-    .\winsw.exe start mihomo-winsw.xml
-    .\mihomo.exe -t -d .
+    cd C:\ProgramData\mihomo
+    .\mihomo.exe -t -d C:\ProgramData\mihomo -f C:\ProgramData\mihomo\config.yaml
 
-3. Verify Zashboard at `http://127.0.0.1:9090/ui`, LAN/EasyTier exclusions, and reboot recovery before uninstalling any GUI client.
+3. Install and start the Windows service using WinSW bundled mode (the executable automatically reads `mihomo-winsw.xml`):
+
+    .\mihomo-winsw.exe install
+    .\mihomo-winsw.exe start
+    .\mihomo-winsw.exe status

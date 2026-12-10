@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -24,13 +27,12 @@ jobs:
       - name: Run behavioral contract tests
         run: python3 -m unittest discover -s tests -v
 
-      - name: Verify generated configs with official Mihomo
+      - name: Verify desktop configs with official Mihomo
         run: |
           MIHOMO_VER="v1.19.34"
           curl -fsSL "https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_VER}/mihomo-linux-amd64-${MIHOMO_VER}.gz" -o mihomo.gz
           gunzip -f mihomo.gz
           chmod +x mihomo
-          # Validate desktop client targets (gateways use Smart branch extension fields)
           for target in linux windows macos; do
             ./mihomo -t -f "dist/${target}.yaml"
           done

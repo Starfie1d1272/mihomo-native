@@ -5,7 +5,7 @@ mode: rule
 log-level: info
 unified-delay: true
 tcp-concurrent: true
-find-process-mode: off
+find-process-mode: "off"
 
 profile:
   store-selected: true
@@ -106,15 +106,15 @@ rule-providers:
     path-in-bundle: geo/geoip/cn.mrs
 
 region-filters:
-  hk: "香港|HK|🇭🇰"
-  jp: "日本|东京|大阪|JP|🇯🇵"
-  sg: "新加坡|狮城|SG|🇸🇬"
-  us: "美国|美西|美东|洛杉矶|圣何塞|西雅图|US|🇺🇸|🇺🇲"
-  de: "德国|法兰克福|DE|🇩🇪"
-  claude: "美国|日本|德国|US|JP|DE|🇺🇸|🇺🇲|🇯🇵|🇩🇪"
-  google: "美国|新加坡|US|SG|🇺🇸|🇺🇲|🇸🇬"
-  openai: "日本|美国|JP|US|🇯🇵|🇺🇸|🇺🇲"
-  ai-general: "日本|新加坡|美国|JP|SG|US|🇯🇵|🇸🇬|🇺🇸|🇺🇲"
+  hk: "香港|\\bHK\\b|🇭🇰"
+  jp: "日本|东京|大阪|\\bJP\\b|🇯🇵"
+  sg: "新加坡|狮城|\\bSG\\b|🇸🇬"
+  us: "美国|美西|美东|洛杉矶|圣何塞|西雅图|\\bUS\\b|🇺🇸|🇺🇲"
+  de: "德国|法兰克福|\\bDE\\b|🇩🇪"
+  claude: "美国|日本|德国|\\bUS\\b|\\bJP\\b|\\bDE\\b|🇺🇸|🇺🇲|🇯🇵|🇩🇪"
+  google: "美国|新加坡|\\bUS\\b|\\bSG\\b|🇺🇸|🇺🇲|🇸🇬"
+  openai: "日本|美国|\\bJP\\b|\\bUS\\b|🇯🇵|🇺🇸|🇺🇲"
+  ai-general: "日本|新加坡|美国|\\bJP\\b|\\bSG\\b|\\bUS\\b|🇯🇵|🇸🇬|🇺🇸|🇺🇲"
 
 rule-sections:
   local:

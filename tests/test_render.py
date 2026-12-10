@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import pathlib
 import sys
 import unittest
@@ -21,6 +22,15 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
             for name in cls.spec["devices"]
         }
 
+    def test_find_process_mode_is_string_off_not_boolean(self) -> None:
+        for name, cfg in self.rendered.items():
+            self.assertIsInstance(
+                cfg["find-process-mode"],
+                str,
+                f"{name}: find-process-mode must be a string, not bool",
+            )
+            self.assertEqual(cfg["find-process-mode"], "off")
+
     def test_visible_group_counts(self) -> None:
         for name, cfg in self.rendered.items():
             visible = [g for g in cfg["proxy-groups"] if not g.get("hidden", False)]
@@ -31,6 +41,17 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
                 expected,
                 f"{name} ({kind}) expected {expected} visible groups, got {[g['name'] for g in visible]}",
             )
+
+    def test_all_hidden_auto_groups_set_empty_fallback_reject(self) -> None:
+        for name, cfg in self.rendered.items():
+            hidden = [g for g in cfg["proxy-groups"] if g.get("hidden", False)]
+            self.assertEqual(len(hidden), 7, f"{name} expected 7 hidden auto groups")
+            for g in hidden:
+                self.assertEqual(
+                    g.get("empty-fallback"),
+                    "REJECT",
+                    f"{name}: hidden group {g['name']} must set empty-fallback: REJECT",
+                )
 
     def test_manual_and_reserve_providers_have_no_healthcheck_leak(self) -> None:
         manual_reserve = set(self.spec["roles"].get("manual", [])) | set(
@@ -44,6 +65,22 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
                 if g.get("type") == "select" and any(u in manual_reserve for u in g.get("use", [])):
                     self.assertNotIn("url", g, f"{name}: select group {g['name']} must not declare url")
                     self.assertNotIn("interval", g, f"{name}: select group {g['name']} must not declare interval")
+
+    def test_validate_spec_rejects_contract_violations(self) -> None:
+        bad_missing_manual = copy.deepcopy(self.spec)
+        bad_missing_manual["roles"]["manual"] = []
+        with self.assertRaises(ValueError):
+            render.validate_spec(bad_missing_manual)
+
+        bad_unknown_provider = copy.deepcopy(self.spec)
+        bad_unknown_provider["roles"]["reserve"] = ["nonexistent"]
+        with self.assertRaises(ValueError):
+            render.validate_spec(bad_unknown_provider)
+
+        bad_healthcheck = copy.deepcopy(self.spec)
+        bad_healthcheck["providers"]["provider-b"]["health-check"] = {"enable": True}
+        with self.assertRaises(ValueError):
+            render.validate_spec(bad_healthcheck)
 
     def test_ai_conditional_udp_guards_immediately_follow_service_rules(self) -> None:
         guarded = [
@@ -85,13 +122,16 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
                 self.assertLess(rules.index(r), cn_idx, f"{name}: {r} should precede cn-domain")
             self.assertEqual(rules[-1], "MATCH,国外流量")
 
-    def test_desktop_clients_use_native_mips_and_fake_ip(self) -> None:
+    def test_desktop_clients_use_native_mips_fake_ip_and_restricted_cors(self) -> None:
         for name in ("linux", "windows", "macos"):
             cfg = self.rendered[name]
             self.assertEqual(cfg["tun"]["stack"], "mips")
             self.assertEqual(cfg["dns"]["enhanced-mode"], "fake-ip")
             self.assertTrue(cfg["dns"]["direct-nameserver-follow-policy"])
             self.assertEqual(len(cfg["listeners"]), 3)
+            cors = cfg["external-controller-cors"]
+            self.assertFalse(cors["allow-private-network"])
+            self.assertEqual(cors["allow-origins"], ["http://127.0.0.1:9090", "http://localhost:9090"])
 
         self.assertEqual(self.rendered["linux"]["tun"]["dns-mode"], "hijack")
         self.assertTrue(self.rendered["linux"]["tun"]["auto-redirect"])
@@ -104,6 +144,7 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
             self.assertNotIn("listeners", cfg)
             region_group = next(g for g in cfg["proxy-groups"] if g["name"] == "全网优选")
             self.assertEqual(region_group["type"], "smart")
+            self.assertNotIn("policy-priority", region_group)
 
 
 if __name__ == "__main__":
