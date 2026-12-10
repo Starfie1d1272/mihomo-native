@@ -66,7 +66,8 @@ Once any genuine blockers are resolved, proceed directly through render -> valid
 ### 4. Render, bootstrap & validate
 
 - Install `requirements.txt` in `.venv` (avoiding PEP 668 errors) unless a compatible PyYAML is already available.
-- Render only the requested target: `render.py --devices {path} --target {target}`.
+- Render only the requested target: `render.py --devices {path} --target {target}`. Always deploy the newly rendered file from the user's private spec—never reuse a pre-existing `dist/*.yaml` (which may come from `devices.example.yaml`).
+- When updating an existing deployment, use the active deployed `config.yaml` and private spec as the baseline, comparing structural differences (groups, listeners, DNS) before replacing so existing behavior is preserved unless a change is requested.
 - Check bootstrap reachability before stopping an existing proxy; reuse valid caches or prepare offline resources only when needed (`BundleMRS.7z`, optional Zashboard static assets, `ASN.mmdb` for Smart + `prefer-asn: true`, `Model.bin` for Smart + `uselightgbm: true`). Do not preseed guessed `rules/{name}.mrs` filenames on native Mihomo (HTTP rulesets without `path` use URL-hashed cache names).
 - Validate the candidate config against the real HomeDir with the **target** binary (`{target-mihomo} -t -d {HomeDir} -f config.yaml.new`). Verify downloaded binary checksums before execution.
 - Never run a second Mihomo instance on alternate ports while an existing TUN is active; follow render -> validate -> back up -> replace -> verify.

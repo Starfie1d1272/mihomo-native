@@ -976,7 +976,7 @@ def main() -> None:
         rendered = render_device(name, spec)
         out_path = args.out_dir / f"{name}.yaml"
         write_config_atomic(out_path, name, rendered)
-        print(f"Rendered {out_path}")
+        print(f"Rendered {out_path} (from {args.devices})")
 
 
 if __name__ == "__main__":

@@ -160,6 +160,7 @@ devices:
   gateway-home:
     kind: gateway
     # Gateways default to `core: smart`. Set `core: standard` if running official MetaCubeX/mihomo instead.
+    # Any device block can override top-level `regions`, `services`, or `fixed-egress` (e.g. `services: {}`, `fixed-egress: []`).
     # Opt-in ad blocking (disabled by default to avoid breaking apps):
     # enable-ads-rule: true
     # Optional device-specific DIRECT rules (e.g. local NAS / BitTorrent):
