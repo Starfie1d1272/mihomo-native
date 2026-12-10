@@ -16,7 +16,7 @@
 - **面向开发者的分流** — ChatGPT/Codex、Claude、Google 与其他 AI 服务支持独立出口选择（并为不支持 UDP 的节点提供条件 UDP 守卫），Steam、NVIDIA、Microsoft、Apple 等国内下载 CDN 优先直连。
 - **简洁的面板结构** — 桌面端 8 个可见策略组，网关端 5 个，兼顾自动优选与手动固定出口。
 - **灵活的订阅管理** — 支持单订阅、本地节点文件（`file`/`inline`）或多订阅组合，可将自动测速池与按量计费的手动专用订阅分开管理（手动专用订阅不参与定期测速）。
-- **Agent 友好** — 可直接让本地 Coding Agent 协助安装、迁移和排查问题，同时提供完整可独立执行的手动部署指南。
+- **Agent 友好** — 可直接让本地 Coding Agent 协助安装、迁移和日常排查，同时提供完整可独立执行的手动部署指南。
 
 ## 快速开始
 
@@ -64,7 +64,7 @@ https://raw.githubusercontent.com/Starfie1d1272/mihomo-unified-config/main/AGENT
 
    将 `devices.example.yaml` 复制到仓库外的私有路径（例如 `../private/devices.local.yaml`），填入你的订阅或节点信息。
 
-   **单订阅示例**：
+   **单订阅示例**（记得删掉 `providers:` 下未使用的 `provider-b` 和 `provider-c`）：
    ```yaml
    roles:
      automatic: [provider-a]
@@ -72,19 +72,24 @@ https://raw.githubusercontent.com/Starfie1d1272/mihomo-unified-config/main/AGENT
      reserve: []
    ```
 
-   **本地节点文件示例**（无需订阅链接）：
+   **本地节点文件示例**（无需订阅链接；`path` 相对于 Mihomo HomeDir，文件内为标准 `proxies:` 节点列表；也可使用 `type: inline` 配合 `payload:`）：
    ```yaml
    providers:
      provider-a:
        type: file
        path: ./providers/existing-nodes.yaml
+
+   roles:
+     automatic: [provider-a]
+     manual: [provider-a]
+     reserve: []
    ```
 
-   *（提示：如果你的订阅不包含日/美/德地区节点，请在私有配置中调整 `region-filters`，确保 AI 组与固定出口组能匹配到可用节点。）*
+   *（提示：如果你的订阅不包含日/美/德地区节点，请在私有配置中按真实地区调整 `region-filters`，避免把其他地区节点映射进固定国家出口组名下。）*
 
 4. **只生成当前目标设备的配置**
 
-   Linux / macOS：
+   Linux / macOS（macOS 请使用 `--target macos`）：
    ```bash
    .venv/bin/python render.py \
      --devices ../private/devices.local.yaml \
@@ -119,7 +124,28 @@ Zashboard 由 Mihomo 通过 `external-ui-url` 自动下载并托管，无需单�
 
 推荐将 Zashboard 添加为桌面网页应用（PWA）方便日常使用：在 Chrome / Edge 中选择 **“安装应用”**，或在 macOS Safari 中选择 **“文件 → 添加到程序坞”**。关闭面板窗口不影响 Mihomo 系统服务继续运行。*（OpenClash 网关请访问路由器上实际配置的 OpenClash 面板地址。）*
 
-## 日常更新与运维 Skill
+## 使用 Agent 管理代理
+
+除了 Zashboard，你也可以在任意开发项目中直接让 Codex、Claude Code、Cursor 或 Gemini CLI 检查和维护本机代理。
+
+本项目内置了一个轻量的 Mihomo Skill（`skills/mihomo/SKILL.md`），覆盖服务健康检查、DNS 与路由诊断、AI 出口查询、长连接假死清理以及配置更新。
+
+推荐安装到用户级环境，跨项目随时可用：
+
+```bash
+npx skills add Starfie1d1272/mihomo-unified-config --skill mihomo -g
+```
+
+安装后直接向 Agent 提问即可，例如：
+- 检查 Claude 当前使用的代理节点。
+- 为什么 GitHub Release 下载这么慢？
+- 看看 Steam 下载是否走了直连。
+- 检查当前 DNS 和分流规则是否正常。
+- 更新本机的 `mihomo-unified-config`。
+
+首次通过 Agent 部署时，也可以让它顺手安装该 Skill（没有 Node.js 时可直接安装到当前 Agent 的用户级 Skill 目录）。Skill 不需要额外的后台服务，也不是 Mihomo 的运行依赖。
+
+## 日常更新
 
 日常节点和规则更新由 Mihomo 自动完成，只有在修改公共模板或私有设备参数时才需要重新运行 `render.py`：
 
@@ -127,10 +153,9 @@ Zashboard 由 Mihomo 通过 `external-ui-url` 自动下载并托管，无需单�
 | --- | --- |
 | **订阅节点** | Mihomo 通过 HTTP `proxy-providers` 自动刷新（默认每小时）。 |
 | **MRS 规则集** | Mihomo 通过 `rule-providers` 自动刷新（默认每 24 小时）。 |
-| **公共模板或私有配置** | `git pull` → 重新执行 `render.py --target <device>` → `mihomo -t` 校验 → 覆盖配置并重载或重启服务（**如有其他受影响设备，请同步重新部署**）。 |
+| **公共模板或私有配置** | 更新公共模板时先 `git pull`（仅改私有配置无需 pull）→ 重新执行 `render.py --target <device>` → `mihomo -t` 校验 → 覆盖配置并重载或重启服务（**如有其他受影响设备，请同步重新部署**）。 |
 | **Mihomo 内核** | 系统包管理器（`pacman` / `brew` 等）或 [GitHub Releases](https://github.com/MetaCubeX/mihomo/releases)。 |
-
-如果你希望在日常开发其他项目时也能直接让 Agent 查代理状态、排查下载走代理、检查 AI 出口或更新本机配置，仓库内也提供了一个轻量的纯文档 Agent Skill：[`skills/mihomo/SKILL.md`](./skills/mihomo/SKILL.md)。
+| **Agent Skill** | `npx skills update mihomo -g`（或手动更新用户级 Skill 目录中的 `SKILL.md`）。 |
 
 ## 设计文档、开发测试与许可
 

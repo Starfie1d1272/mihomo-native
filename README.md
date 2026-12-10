@@ -16,7 +16,7 @@ Run Mihomo natively on desktops, keep OpenClash on routers, and manage connectio
 - **Developer-focused defaults** — Independent egress selection for Claude, ChatGPT/Codex, Google, and other AI services (with conditional UDP guards for non-UDP nodes), plus domestic-first routing for Steam, NVIDIA, Microsoft, and Apple CN downloads.
 - **Minimal UI** — **8 visible proxy groups** on desktops and **5** on gateways, combining automatic latency selection with manual fixed-egress groups.
 - **Flexible providers** — Works with a single subscription, local node files (`file`/`inline`), or multiple providers separating automatic latency pools from manual-only pay-as-you-go subscriptions (which skip periodic health checks).
-- **Agent-friendly** — Let a local coding agent assist with installation, migration, verification, and troubleshooting, or follow the complete manual path below.
+- **Agent-friendly** — Let a local coding agent assist with installation, migration, verification, and ongoing diagnostics, or follow the complete manual path below.
 
 ## Quick Start
 
@@ -64,7 +64,7 @@ Three starting points are supported:
 
    Copy `devices.example.yaml` to a private path (for example `../private/devices.local.yaml`) and fill in your provider(s).
 
-   **Single subscription example**:
+   **Single subscription example** (delete the unused `provider-b` and `provider-c` entries under `providers:`):
    ```yaml
    roles:
      automatic: [provider-a]
@@ -72,19 +72,24 @@ Three starting points are supported:
      reserve: []
    ```
 
-   **Local node file example** (no subscription URL required):
+   **Local node file example** (no subscription URL required; `path` is relative to Mihomo's HomeDir and contains a standard `proxies:` list; alternatively use `type: inline` with a `payload:` list):
    ```yaml
    providers:
      provider-a:
        type: file
        path: ./providers/existing-nodes.yaml
+
+   roles:
+     automatic: [provider-a]
+     manual: [provider-a]
+     reserve: []
    ```
 
-   *(Note: if your provider does not include JP/US/DE nodes, adjust `region-filters` in your private config so AI and fixed-egress groups match your available regions.)*
+   *(Note: if your provider does not include JP/US/DE nodes, adjust `region-filters` in your private config to match real available regions rather than mapping unrelated regions onto fixed-country egress names.)*
 
 4. **Render only the target you need**
 
-   Linux / macOS:
+   Linux / macOS (use `--target macos` on macOS):
    ```bash
    .venv/bin/python render.py \
      --devices ../private/devices.local.yaml \
@@ -119,7 +124,28 @@ Zashboard is downloaded and hosted automatically by Mihomo via `external-ui-url`
 
 For quick daily access, install it as a desktop web app (PWA): use Chrome/Edge **Install app**, or **File → Add to Dock** in Safari on macOS. Closing the dashboard window does not stop the Mihomo system service. *(On OpenClash gateways, open the dashboard at your router's configured OpenClash controller address.)*
 
-## Day-to-Day Updates & Agent Skill
+## Manage Your Proxy with an Agent
+
+In addition to Zashboard, you can use Codex, Claude Code, Cursor, Gemini CLI, or other coding agents to inspect and maintain your proxy setup from any workspace.
+
+The included Mihomo Skill (`skills/mihomo/SKILL.md`) covers service health, DNS and routing diagnostics, egress selection, hung long-connection recovery, and configuration updates.
+
+Install it at user scope so it is available across all your projects:
+
+```bash
+npx skills add Starfie1d1272/mihomo-unified-config --skill mihomo -g
+```
+
+Then ask your agent naturally:
+- Check which node Claude is currently using.
+- Find out why GitHub Release downloads are slow.
+- Check whether Steam downloads are routed directly.
+- Diagnose my DNS and routing configuration.
+- Update my local `mihomo-unified-config` setup.
+
+If you deploy with an agent, you can also ask it to install the skill during setup (without requiring Node.js if your agent has its own skill directory). The skill requires no background service and is not a Mihomo runtime dependency.
+
+## Day-to-Day Updates
 
 Routine node and ruleset updates happen automatically inside Mihomo—you only re-run `render.py` when changing templates or private device settings:
 
@@ -127,10 +153,9 @@ Routine node and ruleset updates happen automatically inside Mihomo—you only r
 | --- | --- |
 | **Subscriptions (nodes)** | Automatically refreshed by Mihomo's HTTP `proxy-providers` (default 1h). |
 | **MRS Rulesets** | Automatically refreshed by Mihomo's `rule-providers` (default 24h). |
-| **Shared config or private settings** | `git pull`, re-run `render.py --target <device>`, run `mihomo -t`, apply config, and reload or restart the service (**repeat on other affected devices**). |
+| **Shared template or private config** | `git pull` (only needed for public template updates), re-run `render.py --target <device>`, run `mihomo -t`, apply config, and reload or restart the service (**repeat on other affected devices**). |
 | **Mihomo binary** | System package manager (`pacman`, `brew`, etc.) or [GitHub Releases](https://github.com/MetaCubeX/mihomo/releases). |
-
-For ongoing diagnostics and maintenance from any workspace (checking active egress, DNS, rule hits, slow downloads, or updating configs), this repo also includes a lightweight Agent Skill at [`skills/mihomo/SKILL.md`](./skills/mihomo/SKILL.md).
+| **Agent Skill** | `npx skills update mihomo -g` (or re-copy `skills/mihomo/SKILL.md` to your user skills directory). |
 
 ## Architecture, Testing & License
 

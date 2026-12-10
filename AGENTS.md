@@ -22,9 +22,11 @@ Read the relevant files before making changes. Reuse `deploy/<platform>/README.m
 
 ## Deployment Workflow
 
-### 1. Inspect the environment
+### 1. Inspect the environment & locate the repository
 
-Check:
+First locate an existing local checkout of `mihomo-unified-config`; if none exists, clone `https://github.com/Starfie1d1272/mihomo-unified-config.git` to a sensible workspace directory.
+
+Then inspect:
 - OS and CPU architecture.
 - Available Python (`>= 3.10`; do not ask the user to upgrade Python just because CI uses 3.15).
 - Installed Mihomo binary path and version (`>= v1.19.33`).
@@ -38,11 +40,11 @@ Reuse existing compatible binaries and packages whenever possible.
 
 Support all three starting points:
 - **Existing proxy client**: inspect existing configs and profile metadata to extract subscription URLs, custom headers, fixed nodes, and LAN/VPN/DDNS exceptions.
-- **Existing local config or node YAML**: if no subscription URL is available, reuse Mihomo's native `file` or `inline` proxy-provider type directly rather than building a converter.
+- **Existing local config or node YAML**: if no subscription URL is available, reuse Mihomo's native `file` (path relative to Mihomo HomeDir, containing a `proxies:` list) or `inline` (`payload:`) proxy-provider directly rather than building a converter.
 - **Fresh setup**: ask for the user's Clash/Mihomo subscription URL(s) from their provider dashboard only when none can be discovered locally.
 
 Create or update a private `devices.local.yaml` **outside** this repository based on `devices.example.yaml`:
-- A single provider may serve both `automatic` and `manual` roles (`automatic: [provider-a]`, `manual: [provider-a]`, `reserve: []`).
+- A single provider may serve both `automatic` and `manual` roles (`automatic: [provider-a]`, `manual: [provider-a]`, `reserve: []`)—remove unused example providers so Mihomo does not attempt to fetch placeholder URLs.
 - Providers used **only** for `manual` or `reserve` roles must keep `health-check.enable: false`.
 - Keep subscription URLs, credentials, controller secrets, personal network exceptions, and rendered `dist/*.yaml` out of git, and never print secrets/tokens in logs or reports.
 
@@ -65,7 +67,7 @@ Follow `deploy/<platform>/README.md` (`linux`, `macos`, `windows`, or `openclash
 
 `mihomo -t` only checks syntax and is not live verification. Verify as applicable:
 - Service is active and survives reload/restart.
-- Inspect available node regions after loading providers; adapt `region-filters` and default selections in the private config if the user's subscription lacks expected regions (such as JP/US/DE).
+- Inspect available node regions after loading providers; adapt `region-filters` and default selections in the private config to match real available regions (do not mislabel unrelated regions as fixed-country egress).
 - DNS resolution and normal browsing work.
 - Domestic sites and supported CN downloads take `DIRECT`.
 - Overseas traffic uses the proxy, and AI services hit their intended egress groups.
@@ -80,9 +82,10 @@ Never claim untested behavior has been verified.
 ### 6. Report concisely
 
 Summarize:
-- Installed versions and target deployed.
-- Service status and config path.
+- Installed versions, target deployed, local checkout path, private config path, and Mihomo HomeDir.
+- Service status and active config path.
 - Actual Zashboard URL (`http://127.0.0.1:9090/ui/` on desktop, or the router's configured controller URL on gateways) — recommend installing desktop Zashboard as a web app (PWA: Chrome/Edge "Install app" or macOS Safari "Add to Dock").
+- Recommend installing the bundled `mihomo` Skill (`skills/mihomo/SKILL.md`) at user scope for ongoing diagnostics and maintenance across projects (`npx skills add Starfie1d1272/mihomo-unified-config --skill mihomo -g`, or via the current agent's native skill installation mechanism without requiring Node.js); offer to install it if the user agrees.
 - What was verified vs. what still needs manual checking.
 - Commands to stop or roll back.
 - **Multi-device reminder**: When shared configuration, private shared settings, or rendering logic changes, remind the user to regenerate and apply the configuration on other affected devices.

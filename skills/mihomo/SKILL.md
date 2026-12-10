@@ -1,39 +1,56 @@
 ---
 name: mihomo
-description: Deploy, inspect, troubleshoot, and update a native Mihomo or OpenClash setup managed by mihomo-unified-config. Use when checking proxy status, DNS resolution, rule matches, AI egress nodes, slow downloads, or updating local Mihomo configs.
+description: Deploy, inspect, troubleshoot, and update a native Mihomo or OpenClash setup managed by mihomo-unified-config. Use when checking proxy status, DNS resolution, rule matches, AI egress nodes, hung long connections, slow downloads, or updating local Mihomo configs.
 ---
 
 # Mihomo Ops & Diagnostics
 
-Lightweight operational guide for managing a local Mihomo installation configured via `mihomo-unified-config`.
+Operational guide for inspecting, troubleshooting, and maintaining a local Mihomo or OpenClash installation managed by `mihomo-unified-config`.
 
-## Sources of Truth
+## Project Resources
 
-- **Initial deployment & migration**: follow `AGENTS.md` and `deploy/<platform>/README.md` in this repository.
-- **Routing & group contracts**: see `POLICY.md`.
-- **Runtime API**: query the local Mihomo External Controller (`http://127.0.0.1:9090` by default on desktop, or the router's configured OpenClash controller URL; include `Authorization: Bearer <secret>` if a secret is set).
+- **Repository**: `https://github.com/Starfie1d1272/mihomo-unified-config`
+- **Deployment guide**: `https://github.com/Starfie1d1272/mihomo-unified-config/blob/main/AGENTS.md`
+- **Routing policy**: `https://github.com/Starfie1d1272/mihomo-unified-config/blob/main/POLICY.md`
 
-## Safety Rules
+When updating configurations, locate the user's existing local checkout of `mihomo-unified-config` and private `devices.local.yaml`—run `render.py` from that checkout rather than from the user's current development workspace. If the project is not installed yet, follow the deployment guide above.
 
-- **Read-only by default**: status checks, group/node inspection, DNS queries, connection logs, and rule checks are safe to run immediately.
-- **Confirm before mutating**: ask the user before switching selected nodes, changing proxy mode, modifying config files, or restarting/stopping the service.
-- **Never expose secrets**: never print subscription URLs, tokens, or controller secrets in command output summaries or final responses.
+## Operating Principles
 
-## Common Operational Tasks
+- Inspect the current service, configuration, and live connections before making changes.
+- Carry out explicitly requested changes directly (such as switching a group's node or reloading config). Confirm first if an operation could interrupt an active remote session or affect other devices.
+- Keep subscription URLs, tokens, and controller secrets out of logs and reports.
+- Verify the result after applying changes.
+
+## Controller API & Diagnostic Workflows
+
+Query the local Mihomo External Controller (`http://127.0.0.1:9090` by default on desktop, or the router's configured OpenClash controller URL; pass `Authorization: Bearer <secret>` if configured):
 
 1. **Service & controller health**:
    - Check the system service (`systemctl status mihomo` on Linux, `launchctl print system/com.mihomo.daemon` on macOS, `mihomo-winsw.exe status` on Windows, or OpenClash status on OpenWrt).
-   - Probe controller version and mode via `GET /version` and `GET /configs`.
-2. **Check AI or service egress**:
-   - Query `GET /proxies` (or `GET /proxies/<group>`) to inspect the currently selected node (`now`) for `Claude`, `Google`, `ChatGPT/Codex`, `AI普通服务`, `国外流量`, or fixed-egress groups.
-   - Inspect active connections via `GET /connections` (`rule`, `rulePayload`, and `chains` show which rule matched and which final node was dialed).
-3. **Diagnose slow downloads or wrong routing (e.g., Steam, NVIDIA, GitHub)**:
-   - Query `GET /dns/query?name=<domain>&type=A` to verify which IP/CDN the domain resolves to.
-   - Check `GET /connections` for the target host to see whether it hit `DIRECT`, a CN download ruleset, or `MATCH,国外流量`.
-4. **Update local configuration**:
-   - Pull latest `mihomo-unified-config`, re-render only the local target (`render.py --devices <private-spec> --target <device>`), validate with `mihomo -t -d <HomeDir> -f <config.yaml>`, apply atomically, and reload or restart the service.
+   - Query `GET /version` and `GET /configs` for core version and mode.
+2. **Providers, rulesets & proxy groups**:
+   - `GET /providers/proxies` and `GET /providers/rules` to verify subscriptions and `.mrs` rulesets loaded cleanly.
+   - `GET /rules` to inspect active routing rules.
+   - `GET /proxies` (fetch the full JSON and look up group names locally to avoid URL-encoding errors on names containing `/`, spaces, CJK, or emoji such as `ChatGPT/Codex`).
+   - Switching a `select` group uses `PUT /proxies/<urlencoded-group>` with `{"name": "<node>"}` (`PATCH` returns `405`).
+3. **Egress, DNS & slow-download checks**:
+   - `GET /connections` shows real-time traffic: `chains[-1]` is the matched group, `chains[0]` is the actual dialed leaf node (essential on OpenClash Smart groups where `now` only reports `"Smart - Select"`), and `rule`/`rulePayload` show why it routed there.
+   - Pair `GET /dns/query?name=<domain>&type=A` with `GET /connections`—a single DNS query does not always match the final IP used by an application.
+4. **Hung long connections (WebSocket / SSE / gRPC stalls)**:
+   - Group failovers only affect *new* connections; existing streams stay on the old node and can hang silently if the path drops packets without RST.
+   - Locate the stale connection in `GET /connections` and close only that entry with `DELETE /connections/<id>` rather than dropping all connections.
+5. **Updating local configuration**:
+   - In the local `mihomo-unified-config` checkout, pull updates if needed, re-render only the local target (`render.py --devices <private-spec> --target <device>`), validate with `mihomo -t -d <HomeDir> -f <config.yaml>`, apply, and reload or restart the service.
    - When shared configuration or rendering logic changed, remind the user to regenerate and apply the configuration on other affected devices.
+
+## Practical Pitfalls
+
+- **Do not trust `ping` / `nc` / `openssl s_client` to real IPs while TUN is active**: `auto-route` intercepts traffic (`0–1 ms` TCP connect only proves TUN accepted the packet) and Fake-IP intercepts `dig`. Rely on Mihomo's delay API (`GET /proxies/<name>/delay?url=...&timeout=5000`), `GET /connections`, and `GET /dns/query`.
+- **Check `testUrl` / `history`, not stale `extra` keys**: `GET /proxies` accumulates old probe URLs in `extra`; empty `history` means health checks have never succeeded.
+- **Avoid single-sample blame**: distinguish provider/line flaps from local issues across multiple samples, and remember `curl` hitting HTTP 403 Cloudflare JS challenges does not mean browser access is broken.
+- **Bound streaming endpoints**: endpoints like `GET /traffic` stream indefinitely—always pass a curl timeout (`-m`) if querying them.
 
 ## Reporting
 
-Report concrete evidence (service status, matched rule, active node/chain, DNS result) rather than guesses. Point desktop users to Zashboard (`http://127.0.0.1:9090/ui/`) when visual inspection or manual node switching is more convenient.
+Report concrete evidence (service status, matched rule, active node/chain, DNS result). Mention Zashboard (`http://127.0.0.1:9090/ui/` on desktop) when visual switching or live connection inspection is convenient.
