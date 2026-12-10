@@ -161,7 +161,7 @@ npx skills add Starfie1d1272/mihomo-unified-config --skill mihomo -g
 | --- | --- |
 | **订阅节点** | Mihomo 通过 HTTP `proxy-providers` 自动刷新（默认每小时）。 |
 | **MRS 规则集** | Mihomo 通过 `rule-providers` 自动刷新（默认每 24 小时）。 |
-| **公共模板或私有配置** | 更新公共模板时先 `git pull`（仅改私有配置无需 pull）→ 重新执行 `render.py --target <device>` → `mihomo -t` 校验 → 覆盖配置并重载或重启服务（**如有其他受影响设备，请同步重新部署**）。 |
+| **公共模板或私有配置** | 按需拉取公共模板或私有配置仓库的更新（`git pull --ff-only`）→ 重新执行 `render.py --target <device>` → `mihomo -t` 校验 → 覆盖配置并重载或重启服务（**如有其他受影响设备，请同步重新部署**）。 |
 | **Mihomo 内核** | 系统包管理器（`pacman` / `brew` 等）或 [GitHub Releases](https://github.com/MetaCubeX/mihomo/releases)。 |
 | **Agent Skill** | `npx skills update mihomo -g`（或手动更新用户级 Skill 目录中的 `SKILL.md`）。 |
 

@@ -11,26 +11,51 @@ You do **not** need to fork the public repo or copy its templates into your priv
 
 | Layer | Sync across devices? | Notes |
 | --- | --- | --- |
-| Public routing templates (`base.yaml`, etc.) | Yes (`git pull`) | Shared upstream rules and group structure |
-| Personal device spec (`devices.local.yaml`) | Yes (private repo) | Subscriptions, default selections, LAN/VPN exceptions |
+| Public routing templates (`base.yaml`, etc.) | Yes (`git pull --ff-only`) | Shared upstream rules and group structure |
+| Personal device spec (`devices.local.yaml`) | Yes (private repo) | Subscriptions, default selections, LAN/VPN exceptions (plus any `type: file` static node source YAML you maintain) |
 | Rendered configs (`dist/*.yaml`) | No (render on demand) | Generated locally or pushed to routers from a main machine |
 | Runtime state (`cache.db`, Smart DB, live `now` selections, logs) | No (per-device) | Switching a node temporarily on your laptop shouldn't disrupt your router |
 
 ## Minimal Private Repo Layout
 
+Do **not** copy the public repo's `.gitignore` verbatim—it ignores `*.local.yaml`. Use a minimal `.gitignore` in your private repo instead:
+
 ```text
 mihomo-private/
 ├── README.md
-├── .gitignore          # ignore dist/, *.tmp, caches, and decrypted files if using encryption
+├── .gitignore
 └── devices.local.yaml  # or devices.enc.yaml if encrypting secrets
+```
+
+Example `.gitignore` for `mihomo-private`:
+
+```gitignore
+dist/
+*.tmp
+*.bak
+cache.db
+ruleset/
+ui/
+logs/
+.DS_Store
+# If using SOPS/age encryption, also ignore decrypted output:
+# devices.local.yaml
 ```
 
 ## Handling Subscription URLs & Secrets
 
-Choose the level that matches your comfort and workflow—no extra tooling is required by `render.py`:
+Choose the level that matches your workflow—`render.py` requires no extra tooling:
 
-- **Pragmatic default (solo private repo)**: Store `devices.local.yaml` directly in a dedicated, strictly private Git repository protected by 2FA/SSH keys. Subscription URLs can be reset from your provider dashboard if ever exposed, and keeping a single private repo avoids extra tooling friction. Keep `dist/*.yaml` out of git and never make the repository public.
-- **Optional hardening (encrypted in Git or password manager)**: If you prefer not committing plaintext tokens or controller secrets to Git history, encrypt the file with [SOPS](https://sops.pages.dev/) + `age` (commit `devices.enc.yaml`, decrypt locally to `devices.local.yaml` before running `render.py`), or inject credentials from your existing password manager.
+- **Personal private repo (recommended starting point)**: Store `devices.local.yaml` in a strictly private Git repository protected by 2FA and SSH keys for simple cross-device management and version rollback. Subscription URLs are access credentials—keep the repository private and never commit rendered `dist/*.yaml`.
+- **Optional hardening (encrypted in Git or password manager)**: If you prefer keeping plaintext tokens and controller secrets out of Git history, encrypt the file with [SOPS](https://sops.pages.dev/) + `age` (commit `devices.enc.yaml` and decrypt locally before running `render.py`), or inject credentials from your existing password manager.
+
+## `store-selected` vs. `default-selected` Behavior
+
+Because `base.yaml` enables `profile.store-selected: true`, Mihomo restores each device's cached group selection on reload—meaning an existing valid selection in local `cache.db` can override an updated `default-selected` value from your private repo.
+
+- **Temporary switch on one device**: change via Zashboard or Controller API without editing the private repo.
+- **Change default for clean/new devices**: update `default-selected` in `devices.local.yaml`.
+- **Apply a new node onto existing devices**: update and reload the config, then check the Controller (or Zashboard) and switch that group if cached `store-selected` kept the previous node—do **not** sync or wipe `cache.db`.
 
 ## Update Workflows
 
@@ -39,8 +64,8 @@ Choose the level that matches your comfort and workflow—no extra tooling is re
 Pull updates on the device when you want to apply changes (or ask your coding agent to sync your Mihomo config):
 
 ```bash
-cd ~/GitHub/mihomo-unified-config && git pull
-cd ~/GitHub/mihomo-private && git pull
+cd ~/GitHub/mihomo-unified-config && git pull --ff-only
+cd ~/GitHub/mihomo-private && git pull --ff-only
 cd ~/GitHub/mihomo-unified-config
 .venv/bin/python render.py --devices ../mihomo-private/devices.local.yaml --target linux
 ```

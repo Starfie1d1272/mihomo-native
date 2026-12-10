@@ -46,10 +46,11 @@ Query the local Mihomo External Controller (`http://127.0.0.1:9090` by default o
 
 ## Multi-Device Configuration
 
-- Locate the existing private configuration source (e.g. a private Git repo or local directory) and the public `mihomo-unified-config` checkout before syncing or updating.
-- Distinguish temporary controller selections (`PUT /proxies/...`) from persistent configuration changes in `devices.local.yaml`.
-- Pull, render, validate, and apply changes only to the affected targets (for OpenClash gateways, render on the main machine and upload rather than installing Git/Python on the router).
-- Report which devices were updated and which affected devices still need to apply the changes.
+- Locate the existing private configuration source (e.g. a private Git repo or local directory) and the public `mihomo-unified-config` checkout before syncing or updating; prefer `git pull --ff-only` when pulling.
+- Distinguish temporary local switches (`PUT /proxies/...`) from persistent configuration changes in `devices.local.yaml`.
+- Account for `profile.store-selected: true`: Mihomo restores cached selections on reload, which can override an updated `default-selected`. When the user wants a new node applied immediately on an existing device, check the Controller after reloading and switch that group via `PUT /proxies/...` if needed—do not delete or sync `cache.db`.
+- Render, validate, and apply changes only to the affected targets (for OpenClash gateways, render on the main machine and upload rather than installing Git/Python on the router).
+- Report which devices were updated (including public/private commit SHAs when available) and which affected devices still need to apply the changes.
 
 ## Practical Pitfalls
 
