@@ -39,7 +39,7 @@ sudo launchctl kickstart -k system/com.mihomo.daemon
 
 ## Verify
 
-1. Open Zashboard at [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) and verify all 8 visible groups, loaded providers, and logs (`/var/log/mihomo.stdout.log` / `/var/log/mihomo.stderr.log`).
+1. Open Zashboard at [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) and verify your configured visible groups, loaded providers, and logs (`/var/log/mihomo.stdout.log` / `/var/log/mihomo.stderr.log`).
 2. Before retiring any existing GUI client (such as Clash Verge Rev), verify all items in this `dns-mode: native` checklist:
    - **TUN DNS registration**: `scutil --dns` shows Mihomo's TUN DNS registered on the active network service and DNS/HTTP requests resolve normally.
    - **Clean DNS restoration**: After stopping (`launchctl bootout`), `scutil --dns` cleanly restores the original DHCP/manual DNS servers.

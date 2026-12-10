@@ -1,15 +1,23 @@
 # Neutral example device & provider specification.
 # Copy to a private location outside this public repo (e.g. ../mihomo-private/devices.local.yaml)
-# and fill in your real subscription URLs and local network exceptions.
+# and fill in your real subscription URLs, regions, services, and local network exceptions.
 #
-# Quick decision guide for agents and users:
-# - Single subscription: put the same provider in both `roles.automatic` and `roles.manual`,
-#   set `roles.reserve: []`, and remove unused `provider-b` / `provider-c` entries.
-# - Local static node YAML (no subscription URL): use `type: file` (path relative to HomeDir
-#   with a `proxies:` list) or `type: inline` (`payload:`) instead of `type: http`.
-# - Per-device `core`: omit to keep defaults (desktop: `standard`, gateway: `smart`), or set
-#   `core: smart` on desktops to switch the 5 hidden region groups to Smart (requires the
-#   vernesong/mihomo Smart binary). See deploy/core-selection.md before switching.
+# Quick patterns (rendered deterministically by render.py — zero template DSL):
+# 1. Minimal single airport (1 visible group `国外流量`, zero region/service clutter):
+#    Put your provider in `roles.automatic`, leave `roles.manual: []` and `roles.reserve: []`,
+#    and omit `regions` / `services` / `fixed-egress`.
+# 2. Pure manual or self-hosted static VPS (zero auto groups, zero background probes):
+#    Define a `type: file` or `type: inline` provider, set `roles.automatic: []`,
+#    and put it in `roles.manual`. `国外流量` will select your nodes directly.
+# 3. Power-user / multi-AI / fixed local listeners:
+#    Enable `claude`, `openai` (`auto-fallback: true`), `google`, `ai-general`, `youtube`, `tiktok`,
+#    and `fixed-egress` (with loopback `port`s on desktops, `fixed-egress: []` on gateways).
+# 4. Native landing-node chain (`dialer-proxy`):
+#    Define your static landing proxy with `dialer-proxy: <group-or-node>` inside a `type: inline`
+#    or `type: file` provider — Mihomo handles chaining natively without extra renderer syntax.
+# 5. Per-device `core`:
+#    Omit to keep defaults (desktop: `standard`, gateway: `smart`), or set `core: smart` on desktops
+#    (requires the vernesong/mihomo Smart binary). See deploy/core-selection.md before switching.
 
 providers:
   provider-a:
@@ -17,7 +25,7 @@ providers:
     url: "https://example.com/sub/provider-a"
     path: "./providers/provider-a.yaml"
     interval: 3600
-    exclude-filter: "免费|下载|到期|剩余|流量|套餐|维护"
+    exclude-filter: "剩余流量|套餐到期|过期时间|官网|重置|维护"
     health-check:
       enable: true
       url: https://www.cloudflare.com/robots.txt
@@ -31,7 +39,7 @@ providers:
     url: "https://example.com/sub/provider-b"
     path: "./providers/provider-b.yaml"
     interval: 3600
-    exclude-filter: "剩余流量|套餐到期"
+    exclude-filter: "剩余流量|套餐到期|过期时间|官网|重置|维护"
     health-check:
       enable: false
     override:
@@ -45,7 +53,7 @@ providers:
     header:
       User-Agent:
         - "clash-verge/v2.5.10"
-    exclude-filter: "剩余|到期"
+    exclude-filter: "剩余流量|套餐到期|过期时间|官网|重置|维护"
     health-check:
       enable: false
     override:
@@ -53,10 +61,10 @@ providers:
 
 roles:
   # Nodes eligible for automatic region selection and background health checks.
-  # Prefer reliable flat-rate providers suitable for periodic probes.
+  # May be empty for pure-manual / self-hosted static node setups.
   automatic:
     - provider-a
-  # User-selected nodes for Claude (manual-only) and AI/fixed-egress options.
+  # User-selected nodes (e.g. billed-by-GB or dedicated residential/AI lines).
   # Manual-only providers must keep `health-check.enable: false`.
   manual:
     - provider-b
@@ -64,28 +72,50 @@ roles:
   reserve:
     - provider-c
 
+# On-demand region auto-selection groups (only generated when `roles.automatic` is non-empty).
+# Supported built-in keys: hk, tw, jp, sg, kr, us, de, uk (custom keys can be added under `region-filters`).
+regions:
+  - hk
+  - jp
+  - sg
+  - us
+
+# On-demand service groups & routing. Omit or set `{}` for a minimal 1-group (`国外流量`) setup.
+# Supported keys: ai, claude, openai, google, ai-general, youtube, tiktok.
+# Example power-user split:
+#   services:
+#     claude: true
+#     openai: { auto-fallback: true }
+#     google: { auto-fallback: true }
+#     ai-general: true
+#     youtube: { target: 香港优选 }
+#     tiktok: { target: 日本优选 }
+services:
+  ai: true
+
+# Optional fixed-egress groups and loopback listeners (disabled by default).
+# Uncomment on desktops if local CLI tools or apps need pinned local ports:
+# fixed-egress:
+#   - name: 固定出口-A
+#     port: 20001
+#   - name: 固定出口-B
+#     port: 20081
+#     filter: jp
+fixed-egress: []
+
 # Optional controller API secret (set a strong random string in your private devices.local.yaml)
 # secret: "replace-with-random-secret"
 
-# Shared initial preferred node for a business group (e.g. `Claude: "[ProviderB] JP-01"`).
-# Applies on a fresh HomeDir (without inheriting a legacy client's runtime state); existing
-# valid selections in cache.db take precedence on reload, and `PUT /proxies/<group>` applies
-# immediate per-device switches.
+# Shared initial preferred node for any visible group (including `国外流量`).
+# Applies on a fresh HomeDir; existing valid selections in cache.db take precedence on reload,
+# and `PUT /proxies/<group>` applies immediate per-device switches.
 default-selected: {}
 
 devices:
   linux:
     kind: client
     # Optional core selection: `standard` (default, MetaCubeX/mihomo + url-test) or `smart` (vernesong/mihomo).
-    # `region-group-defaults.type` and Smart-only keys must match `core` (render.py rejects conflicts).
     # core: smart
-    # Optional Smart-only tuning (applied on top of the Smart baseline when `core: smart`):
-    # - `policy-priority`: matches node name/regex (first match wins, positive factor only; >1 raises priority,
-    #   <1 lowers priority; some selection paths compare priority before latency).
-    # - `prefer-asn: true` (default in Smart): auto-downloads <HomeDir>/ASN.mmdb and may trigger extra DNS lookups.
-    # - `uselightgbm: false` (default): Smart still adapts to live traffic when disabled; enable only for A/B comparison.
-    # - `collectdata: false` (default): keep false unless collecting training CSVs (logs visited targets).
-    # - `tolerance: 50` (inherited from base.yaml): starting value; preserves existing ordering within 50ms in Smart.
     # region-group-defaults:
     #   policy-priority: "IEPL:1.15"
     # Preserve legacy local proxy listeners if existing local tools depend on them:
@@ -130,9 +160,8 @@ devices:
   gateway-home:
     kind: gateway
     # Gateways default to `core: smart`. Set `core: standard` if running official MetaCubeX/mihomo instead.
-    # Optional Smart node priority (matches node name/regex; first match wins, positive factor only):
-    # region-group-defaults:
-    #   policy-priority: "IEPL:1.15"
+    # Opt-in ad blocking (disabled by default to avoid breaking apps):
+    # enable-ads-rule: true
     # Optional device-specific DIRECT rules (e.g. local NAS / BitTorrent):
     # extra-rules:
     #   - DOMAIN-KEYWORD,synology,DIRECT

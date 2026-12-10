@@ -1,6 +1,6 @@
 # Core Selection Guide: Standard Mihomo vs. Mihomo Smart
 
-`mihomo-native` supports both the official **Standard Mihomo** core and the **Mihomo Smart** core on desktops and OpenClash gateways. Both cores share the exact same routing rules (`.mrs`), DNS policy, fixed-egress groups, and Zashboard interface—only the **5 hidden region groups** change their selection strategy.
+`mihomo-native` supports both the official **Standard Mihomo** core and the **Mihomo Smart** core on desktops and OpenClash gateways. Both cores share the exact same routing rules (`.mrs`), DNS policy, on-demand service/fixed-egress groups, and Zashboard interface—only the **enabled hidden region groups** (when `roles.automatic` is non-empty) change their selection strategy.
 
 ## Quick Comparison
 
@@ -15,7 +15,7 @@
 
 ## Configuring `core` in `devices.local.yaml`
 
-Set `core` per device in your private `devices.local.yaml` (omitting `core` keeps defaults: `standard` on clients, `smart` on gateways). Switching `core: smart` changes **only** the 5 hidden region groups (`全网优选`, `香港优选`, `日本优选`, `新加坡优选`, `美国优选`) to `type: smart` with `prefer-asn: true`, `uselightgbm: false`, `collectdata: false`, `lazy: true`, `empty-fallback: REJECT`, and top-level `lgbm-auto-update: false`—all visible business groups, `Claude` manual isolation, AI fallback probes, fixed-egress listeners, `manual`/`reserve` zero health-check boundaries, `.mrs` rulesets, and DNS/TUN settings stay unchanged:
+Set `core` per device in your private `devices.local.yaml` (omitting `core` keeps defaults: `standard` on clients, `smart` on gateways). Switching `core: smart` changes **only** the enabled hidden region groups (`全网优选` plus any configured `regions`, e.g. `香港优选`, `日本优选`, `新加坡优选`, `美国优选`) to `type: smart` with `prefer-asn: true`, `uselightgbm: false`, `collectdata: false`, `lazy: true`, `empty-fallback: REJECT`, and top-level `lgbm-auto-update: false`—all visible business groups, AI fallback probes, optional fixed-egress listeners, `manual`/`reserve` zero health-check boundaries, `.mrs` rulesets, and DNS/TUN settings stay unchanged:
 
 ```yaml
 devices:

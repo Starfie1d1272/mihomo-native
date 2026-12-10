@@ -1,5 +1,5 @@
 # Shared desktop client baseline (Linux / macOS / Windows)
-# Native Mihomo + MIPS + Fake-IP + Zashboard + 3 local loopback fixed-egress listeners
+# Native Mihomo + MIPS + Fake-IP + Zashboard (fixed-egress listeners are opt-in via devices.local.yaml)
 
 allow-lan: false
 ipv6: false
@@ -57,22 +57,7 @@ dns:
   nameserver-policy:
     "rule-set:private":
       - system
-    "rule-set:anthropic":
-      - "https://1.1.1.1/dns-query#Claude"
-      - "https://1.0.0.1/dns-query#Claude"
-    "rule-set:openai":
-      - "https://1.1.1.1/dns-query#ChatGPT/Codex"
-      - "https://1.0.0.1/dns-query#ChatGPT/Codex"
     "rule-set:google-cn": *domestic_dns
-    "rule-set:youtube":
-      - "https://1.1.1.1/dns-query#香港优选"
-      - "https://1.0.0.1/dns-query#香港优选"
-    "rule-set:google":
-      - "https://1.1.1.1/dns-query#Google"
-      - "https://1.0.0.1/dns-query#Google"
-    "rule-set:ai-non-cn":
-      - "https://1.1.1.1/dns-query#AI普通服务"
-      - "https://1.0.0.1/dns-query#AI普通服务"
     "rule-set:cn-domain,steam-cn,game-download-cn,games-cn,nvidia-cn,microsoft-cn,apple-cn": *domestic_dns
 
 sniffer:
@@ -91,25 +76,7 @@ sniffer:
       ports: [443, 8443]
       override-destination: false
 
-listeners:
-  - name: fixed-us-20001
-    type: mixed
-    port: 20001
-    listen: 127.0.0.1
-    proxy: 固定出口·美国
-  - name: fixed-jp-20081
-    type: mixed
-    port: 20081
-    listen: 127.0.0.1
-    proxy: 固定出口·日本
-  - name: fixed-de-20049
-    type: mixed
-    port: 20049
-    listen: 127.0.0.1
-    proxy: 固定出口·德国
-
 # Desktop clients default to `core: standard` (url-test) and inherit shared probe
 # defaults from base.yaml. Set `core: smart` per device in devices.local.yaml to
-# switch the 5 hidden region groups to Smart.
+# switch hidden auto region groups to Smart.
 enable-ads-rule: false
-enable-fixed-egress-groups: true

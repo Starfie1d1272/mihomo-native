@@ -42,12 +42,12 @@
 - **Native PowerShell & paths**: Prefer native PowerShell with native absolute paths and UTF-8 output for Windows services, ACLs, registry, and filesystem operations; avoid passing MSYS/Git Bash `/tmp` paths to native Windows executables.
 - **Privilege scoping & UAC**: Keep prep steps (clone, download, render) unprivileged, and batch authorized privileged install steps under normal UAC to minimize repeated prompts—do not run coding agents permanently as Administrator.
 - **Restricted NTFS ACLs**: Non-elevated reads of `config.yaml`, caches, or WinSW logs returning Access Denied are expected when `C:\ProgramData\mihomo\` is restricted to `SYSTEM` and `Administrators` (inherited ACLs propagate without needing recursive resets). Prefer the Controller API for runtime checks, and elevate on demand when reading redacted logs.
-- **Migrating legacy clients**: Enumerate and stop/disable the previous client's GUI, core process, TUN, system proxy, Windows services, scheduled tasks, and startup entries (for example, Clash Verge Rev's service and scheduled task), recording original startup types and keeping the installation intact for rollback. Remind the user not to launch the legacy GUI's TUN or system proxy concurrently.
+- **Migrating legacy clients**: Enumerate and stop/disable the previous client's GUI, core process, TUN, system proxy, Windows services, scheduled tasks, and startup entries (for example, Clash Verge Rev's service and scheduled task), recording original startup types and keeping the installation intact for rollback. Note that MSIX-packaged / sandboxed tools (or Store-installed shells) may redirect `%APPDATA%` / `%LOCALAPPDATA%` writes to `Packages\<PFN>\LocalCache\Roaming`, so verify the active client's real data directory via its running process or Controller API rather than assuming `%APPDATA%` is shared. Remind the user not to launch the legacy GUI's TUN or system proxy concurrently.
 - **Zashboard 404**: If `/ui/` returns 404 while the Controller responds, follow the UI recovery workflow in `skills/mihomo/SKILL.md` (`POST /upgrade/ui` first, then manual Zashboard `gh-pages` extraction—no core restart needed).
 
 ## Verify
 
-1. Open Zashboard at [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) and verify all 8 visible groups, loaded providers, and active TUN routing.
+1. Open Zashboard at [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) and verify your configured visible groups, loaded providers, and active TUN routing.
 2. Confirm DNS resolution, domestic direct downloads, AI egress, and actual service auto-start after a full Windows reboot before retiring any previous GUI client (do not claim auto-start is verified prior to rebooting).
 
 ## Update

@@ -38,7 +38,7 @@ On the router, validate against the active OpenClash core binary and real HomeDi
 
 1. Select the uploaded config in LuCI → OpenClash and start/apply.
 2. Open Zashboard (or OpenClash's dashboard) and confirm:
-   - Only **5 visible proxy groups** appear.
+   - Your configured visible proxy groups appear cleanly (without exposing hidden region/fallback groups).
    - Manual/reserve-only providers emit zero background health-check traffic.
    - CN/download domains resolve via domestic DNS while overseas/AI domains resolve via proxy DNS.
    - Under both `core: smart` and `core: standard`, inspect OpenClash's generated runtime YAML on the router to confirm plugin Smart overwrite switches (e.g. `auto_smart_switch`, `smart_policy_priority`, `smart_enable_lgbm`) are not overriding or silently converting the groups rendered by `render.py` (and check `GET /group/<name>/weights` if using Smart `policy-priority`).

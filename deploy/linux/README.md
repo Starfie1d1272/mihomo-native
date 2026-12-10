@@ -64,7 +64,7 @@
    sudo journalctl -u mihomo -n 50 --no-pager
    ```
 
-2. Open Zashboard at [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) and verify all 8 visible groups, loaded providers, DNS resolution, domestic direct routing, and AI egress. If startup or key checks fail, follow `Uninstall / Rollback` below.
+2. Open Zashboard at [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) and verify your configured visible groups, loaded providers, DNS resolution, domestic direct routing, and enabled service egress. If startup or key checks fail, follow `Uninstall / Rollback` below.
 
 ## Update
 

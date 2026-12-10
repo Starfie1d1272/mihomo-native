@@ -31,27 +31,19 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
             )
             self.assertEqual(cfg["find-process-mode"], "off")
 
-    def test_visible_group_counts(self) -> None:
+    def test_example_defaults_have_clean_visible_and_hidden_groups(self) -> None:
         for name, cfg in self.rendered.items():
-            visible = [g for g in cfg["proxy-groups"] if not g.get("hidden", False)]
-            kind = self.spec["devices"][name]["kind"]
-            expected = 8 if kind == "client" else 5
-            self.assertEqual(
-                len(visible),
-                expected,
-                f"{name} ({kind}) expected {expected} visible groups, got {[g['name'] for g in visible]}",
-            )
-
-    def test_all_hidden_auto_groups_set_empty_fallback_reject(self) -> None:
-        for name, cfg in self.rendered.items():
+            visible = [g["name"] for g in cfg["proxy-groups"] if not g.get("hidden", False)]
             hidden = [g for g in cfg["proxy-groups"] if g.get("hidden", False)]
-            self.assertEqual(len(hidden), 7, f"{name} expected 7 hidden auto groups")
+            self.assertEqual(visible, ["国外流量", "AI"], f"{name}: unexpected visible groups")
+            self.assertEqual(
+                [g["name"] for g in hidden],
+                ["全网优选", "香港优选", "日本优选", "新加坡优选", "美国优选"],
+            )
             for g in hidden:
-                self.assertEqual(
-                    g.get("empty-fallback"),
-                    "REJECT",
-                    f"{name}: hidden group {g['name']} must set empty-fallback: REJECT",
-                )
+                self.assertEqual(g.get("empty-fallback"), "REJECT")
+            self.assertNotIn("listeners", cfg)
+            self.assertNotIn("RULE-SET,ads,REJECT", cfg["rules"])
 
     def test_manual_and_reserve_providers_have_no_healthcheck_leak(self) -> None:
         manual_reserve = set(self.spec["roles"].get("manual", [])) | set(
@@ -67,10 +59,12 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
                     self.assertNotIn("interval", g, f"{name}: select group {g['name']} must not declare interval")
 
     def test_validate_spec_rejects_contract_violations(self) -> None:
-        bad_missing_manual = copy.deepcopy(self.spec)
-        bad_missing_manual["roles"]["manual"] = []
+        bad_reserve_only = copy.deepcopy(self.spec)
+        bad_reserve_only["roles"]["automatic"] = []
+        bad_reserve_only["roles"]["manual"] = []
+        bad_reserve_only["roles"]["reserve"] = ["provider-c"]
         with self.assertRaises(ValueError):
-            render.validate_spec(bad_missing_manual)
+            render.validate_spec(bad_reserve_only)
 
         bad_unknown_provider = copy.deepcopy(self.spec)
         bad_unknown_provider["roles"]["reserve"] = ["nonexistent"]
@@ -84,10 +78,9 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
 
     def test_ai_conditional_udp_guards_immediately_follow_service_rules(self) -> None:
         guarded = [
-            ("RULE-SET,openai,ChatGPT/Codex", "AND,((RULE-SET,openai),(NETWORK,UDP)),REJECT"),
-            ("RULE-SET,google,Google", "AND,((RULE-SET,google),(NETWORK,UDP)),REJECT"),
-            ("RULE-SET,anthropic,Claude", "AND,((RULE-SET,anthropic),(NETWORK,UDP)),REJECT"),
-            ("RULE-SET,ai-non-cn,AI普通服务", "AND,((RULE-SET,ai-non-cn),(NETWORK,UDP)),REJECT"),
+            ("RULE-SET,openai,AI", "AND,((RULE-SET,openai),(NETWORK,UDP)),REJECT"),
+            ("RULE-SET,anthropic,AI", "AND,((RULE-SET,anthropic),(NETWORK,UDP)),REJECT"),
+            ("RULE-SET,ai-non-cn,AI", "AND,((RULE-SET,ai-non-cn),(NETWORK,UDP)),REJECT"),
         ]
         for name, cfg in self.rendered.items():
             rules = cfg["rules"]
@@ -99,12 +92,6 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
                     udp_guard,
                     f"{name}: {udp_guard} must immediately follow {main_rule}",
                 )
-
-    def test_youtube_precedes_google_and_google_cn_precedes_youtube(self) -> None:
-        for name, cfg in self.rendered.items():
-            rules = cfg["rules"]
-            self.assertLess(rules.index("RULE-SET,google-cn,DIRECT"), rules.index("RULE-SET,youtube,香港优选"))
-            self.assertLess(rules.index("RULE-SET,youtube,香港优选"), rules.index("RULE-SET,google,Google"))
 
     def test_cn_download_rules_present_before_cn_domain_and_match(self) -> None:
         required_direct = [
@@ -128,7 +115,7 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
             self.assertEqual(cfg["tun"]["stack"], "mips")
             self.assertEqual(cfg["dns"]["enhanced-mode"], "fake-ip")
             self.assertTrue(cfg["dns"]["direct-nameserver-follow-policy"])
-            self.assertEqual(len(cfg["listeners"]), 3)
+            self.assertNotIn("listeners", cfg)
             cors = cfg["external-controller-cors"]
             self.assertFalse(cors["allow-private-network"])
             self.assertEqual(cors["allow-origins"], ["http://127.0.0.1:9090", "http://localhost:9090"])
@@ -156,7 +143,7 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
         self.assertIs(cfg["lgbm-auto-update"], False)
 
         visible = [g for g in cfg["proxy-groups"] if not g.get("hidden", False)]
-        self.assertEqual(len(visible), 8)
+        self.assertEqual([g["name"] for g in visible], ["国外流量", "AI"])
 
         by_name = {g["name"]: g for g in cfg["proxy-groups"]}
         for region_name in ("全网优选", "香港优选", "日本优选", "新加坡优选", "美国优选"):
@@ -169,10 +156,7 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
             self.assertEqual(g["policy-priority"], "IEPL:1.15")
             self.assertEqual(g["use"], spec["roles"]["automatic"])
 
-        self.assertEqual(by_name["Claude"]["type"], "select")
-        self.assertEqual(by_name["Claude"]["use"], spec["roles"]["manual"])
-        self.assertEqual(by_name["ChatGPT自动"]["type"], "fallback")
-        self.assertEqual(by_name["Google自动"]["type"], "fallback")
+        self.assertEqual(by_name["AI"]["type"], "select")
         self.assertEqual(cfg["rules"], self.rendered["linux"]["rules"])
 
     def test_gateway_core_standard_strips_smart_fields(self) -> None:
@@ -267,6 +251,188 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
                 ("lazy", True),
             ):
                 self.assertEqual(smart_region[key], expected, f"{target}: Smart region missing {key}={expected}")
+
+
+    def test_minimal_single_provider_and_pure_manual_modes(self) -> None:
+        # Minimal single automatic provider: 1 visible group (`国外流量`), 1 hidden group (`全网优选`), unused optional .mrs pruned
+        single = copy.deepcopy(self.spec)
+        single["providers"] = {"provider-a": single["providers"]["provider-a"]}
+        single["roles"] = {"automatic": ["provider-a"], "manual": [], "reserve": []}
+        single.pop("regions", None)
+        single.pop("services", None)
+        single.pop("fixed-egress", None)
+        cfg = render.render_device("linux", single)
+        visible = [g for g in cfg["proxy-groups"] if not g.get("hidden", False)]
+        hidden = [g for g in cfg["proxy-groups"] if g.get("hidden", False)]
+        self.assertEqual([g["name"] for g in visible], ["国外流量"])
+        self.assertEqual([g["name"] for g in hidden], ["全网优选"])
+        self.assertEqual(visible[0]["proxies"], ["全网优选", "DIRECT"])
+        self.assertNotIn("use", visible[0])
+        for unused in ("openai", "anthropic", "youtube", "google", "ai-non-cn", "tiktok", "ads"):
+            self.assertNotIn(unused, cfg["rule-providers"])
+        for core_rp in ("private", "google-cn", "cn-domain", "cn-ip"):
+            self.assertIn(core_rp, cfg["rule-providers"])
+
+        # Single-region HK provider
+        single_hk = copy.deepcopy(single)
+        single_hk["regions"] = ["hk"]
+        hk_cfg = render.render_device("linux", single_hk)
+        self.assertEqual(
+            [g["name"] for g in hk_cfg["proxy-groups"] if g.get("hidden", False)],
+            ["全网优选", "香港优选"],
+        )
+
+        # Pure manual / self-hosted static provider: zero auto groups, `国外流量` uses manual directly with empty-fallback: REJECT
+        manual_only = copy.deepcopy(self.spec)
+        manual_only["providers"] = {"provider-b": manual_only["providers"]["provider-b"]}
+        manual_only["roles"] = {"automatic": [], "manual": ["provider-b"], "reserve": []}
+        manual_only["regions"] = ["hk", "jp"]
+        manual_only["services"] = {}
+        m_cfg = render.render_device("linux", manual_only)
+        self.assertEqual([g for g in m_cfg["proxy-groups"] if g.get("hidden", False)], [])
+        m_vis = [g for g in m_cfg["proxy-groups"] if not g.get("hidden", False)]
+        self.assertEqual([g["name"] for g in m_vis], ["国外流量"])
+        self.assertEqual(m_vis[0]["use"], ["provider-b"])
+        self.assertEqual(m_vis[0]["empty-fallback"], "REJECT")
+        self.assertNotIn("proxies", m_vis[0])
+        self.assertNotIn("url", m_vis[0])
+        self.assertNotIn("interval", m_vis[0])
+
+    def test_main_proxy_group_honors_default_selected(self) -> None:
+        spec = copy.deepcopy(self.spec)
+        spec["default-selected"] = {"国外流量": "日本优选", "AI": "[ProviderB] JP-01"}
+        cfg = render.render_device("linux", spec)
+        by_name = {g["name"]: g for g in cfg["proxy-groups"]}
+        self.assertEqual(by_name["国外流量"]["default-selected"], "日本优选")
+        self.assertEqual(by_name["AI"]["default-selected"], "[ProviderB] JP-01")
+
+    def test_device_override_clears_inherited_services_and_fixed_egress(self) -> None:
+        spec = copy.deepcopy(self.spec)
+        spec["services"] = {"ai": True, "youtube": {"target": "香港优选"}}
+        spec["fixed-egress"] = [{"name": "固定出口-A", "port": 20001}]
+        spec["devices"]["gateway-home"]["services"] = {}
+        spec["devices"]["gateway-home"]["fixed-egress"] = []
+        spec["devices"]["linux"]["services"] = {"youtube": False}
+
+        gw_cfg = render.render_device("gateway-home", spec)
+        self.assertEqual(
+            [g["name"] for g in gw_cfg["proxy-groups"] if not g.get("hidden", False)],
+            ["国外流量"],
+        )
+        self.assertNotIn("listeners", gw_cfg)
+        self.assertNotIn("RULE-SET,youtube,香港优选", gw_cfg["rules"])
+
+        linux_cfg = render.render_device("linux", spec)
+        self.assertEqual(
+            [g["name"] for g in linux_cfg["proxy-groups"] if not g.get("hidden", False)],
+            ["国外流量", "AI", "固定出口-A"],
+        )
+        self.assertEqual(len(linux_cfg["listeners"]), 1)
+        self.assertEqual(linux_cfg["listeners"][0]["port"], 20001)
+        self.assertNotIn("RULE-SET,youtube,香港优选", linux_cfg["rules"])
+
+    def test_google_without_youtube_prevents_google_mrs_swallowing_youtube(self) -> None:
+        spec = copy.deepcopy(self.spec)
+        spec["services"] = {"google": True}
+        cfg = render.render_device("linux", spec)
+        rules = cfg["rules"]
+        self.assertLess(rules.index("RULE-SET,google-cn,DIRECT"), rules.index("RULE-SET,youtube,国外流量"))
+        self.assertLess(rules.index("RULE-SET,youtube,国外流量"), rules.index("RULE-SET,google,Google"))
+        self.assertIn("youtube", cfg["rule-providers"])
+        self.assertIn("google", cfg["rule-providers"])
+
+    def test_macos_dns_override_preserved_and_meta_keys_stripped(self) -> None:
+        cfg = self.rendered["macos"]
+        policy = cfg["dns"]["nameserver-policy"]
+        self.assertEqual(policy["rule-set:private"], ["dhcp://en0"])
+        self.assertIn("rule-set:openai", policy)
+        for name, rendered_cfg in self.rendered.items():
+            for meta_key in render.DEVICE_META_KEYS:
+                self.assertNotIn(meta_key, rendered_cfg, f"{name}: meta key {meta_key} leaked")
+
+    def test_extra_proxy_groups_appends_native_and_blocks_probe_leaks(self) -> None:
+        ok_spec = copy.deepcopy(self.spec)
+        ok_spec["devices"]["linux"]["extra-proxy-groups"] = [
+            {"name": "Game-Select", "type": "select", "proxies": ["香港优选", "DIRECT"]}
+        ]
+        ok_cfg = render.render_device("linux", ok_spec)
+        self.assertIn("Game-Select", [g["name"] for g in ok_cfg["proxy-groups"]])
+
+        dup_spec = copy.deepcopy(self.spec)
+        dup_spec["devices"]["linux"]["extra-proxy-groups"] = [
+            {"name": "国外流量", "type": "select", "proxies": ["DIRECT"]}
+        ]
+        with self.assertRaises(ValueError):
+            render.render_device("linux", dup_spec)
+
+        for bad_group in (
+            {"name": "Bad-Auto", "type": "url-test", "use": ["provider-b"], "url": "https://www.cloudflare.com/robots.txt", "interval": 300},
+            {"name": "Bad-All", "type": "url-test", "include-all-providers": True, "url": "https://www.cloudflare.com/robots.txt", "interval": 300},
+        ):
+            bad_spec = copy.deepcopy(self.spec)
+            bad_spec["devices"]["linux"]["extra-proxy-groups"] = [bad_group]
+            with self.assertRaises(ValueError):
+                render.validate_spec(bad_spec)
+
+    def test_maintainer_multi_provider_equivalence_regression(self) -> None:
+        spec = copy.deepcopy(self.spec)
+        spec["regions"] = ["hk", "jp", "sg", "us"]
+        spec["services"] = {
+            "claude": True,
+            "google": {"auto-fallback": True},
+            "openai": {"auto-fallback": {"filter": "jp"}},
+            "ai-general": True,
+            "youtube": {"target": "香港优选"},
+            "tiktok": {"target": "日本优选"},
+        }
+        spec["fixed-egress"] = [
+            {"name": "固定出口-1", "port": 20001},
+            {"name": "固定出口-2", "port": 20081, "filter": "jp"},
+            {"name": "固定出口-3", "port": 20049, "filter": "us"},
+        ]
+        spec["devices"]["gateway-home"]["fixed-egress"] = []
+        spec["devices"]["gateway-home"]["enable-ads-rule"] = True
+
+        linux_cfg = render.render_device("linux", spec)
+        gw_cfg = render.render_device("gateway-home", spec)
+
+        self.assertEqual(
+            [g["name"] for g in linux_cfg["proxy-groups"] if not g.get("hidden", False)],
+            ["国外流量", "Claude", "Google", "ChatGPT/Codex", "AI普通服务", "固定出口-1", "固定出口-2", "固定出口-3"],
+        )
+        self.assertEqual(
+            [g["name"] for g in gw_cfg["proxy-groups"] if not g.get("hidden", False)],
+            ["国外流量", "Claude", "Google", "ChatGPT/Codex", "AI普通服务"],
+        )
+        self.assertEqual(len([g for g in linux_cfg["proxy-groups"] if g.get("hidden", False)]), 7)
+
+        by_name = {g["name"]: g for g in linux_cfg["proxy-groups"]}
+        self.assertNotIn("interval", by_name["ChatGPT自动"])
+        self.assertNotIn("interval", by_name["Google自动"])
+        self.assertEqual(by_name["Claude"]["use"], ["provider-b"])
+        self.assertEqual(len(linux_cfg["listeners"]), 3)
+        self.assertNotIn("listeners", gw_cfg)
+
+        rules = linux_cfg["rules"]
+        self.assertLess(rules.index("RULE-SET,google-cn,DIRECT"), rules.index("RULE-SET,youtube,香港优选"))
+        self.assertLess(rules.index("RULE-SET,youtube,香港优选"), rules.index("RULE-SET,google,Google"))
+        self.assertIn("RULE-SET,tiktok,日本优选", rules)
+        self.assertIn("RULE-SET,ads,REJECT", gw_cfg["rules"])
+        self.assertNotIn("RULE-SET,ads,REJECT", rules)
+
+        for main_rule, udp_guard in (
+            ("RULE-SET,openai,ChatGPT/Codex", "AND,((RULE-SET,openai),(NETWORK,UDP)),REJECT"),
+            ("RULE-SET,google,Google", "AND,((RULE-SET,google),(NETWORK,UDP)),REJECT"),
+            ("RULE-SET,anthropic,Claude", "AND,((RULE-SET,anthropic),(NETWORK,UDP)),REJECT"),
+            ("RULE-SET,ai-non-cn,AI普通服务", "AND,((RULE-SET,ai-non-cn),(NETWORK,UDP)),REJECT"),
+        ):
+            self.assertEqual(rules[rules.index(main_rule) + 1], udp_guard)
+
+        dns_policy = linux_cfg["dns"]["nameserver-policy"]
+        self.assertEqual(
+            dns_policy["rule-set:youtube"],
+            ["https://1.1.1.1/dns-query#香港优选", "https://1.0.0.1/dns-query#香港优选"],
+        )
 
 
 if __name__ == "__main__":

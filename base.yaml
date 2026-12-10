@@ -117,34 +117,25 @@ rule-providers:
     url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs
     path-in-bundle: geo/geoip/cn.mrs
 
+# Case-insensitive region & service filters (overridable in private devices.local.yaml).
 region-filters:
-  hk: "香港|\\bHK\\b|🇭🇰"
-  jp: "日本|东京|大阪|\\bJP\\b|🇯🇵"
-  sg: "新加坡|狮城|\\bSG\\b|🇸🇬"
-  us: "美国|美西|美东|洛杉矶|圣何塞|西雅图|\\bUS\\b|🇺🇸|🇺🇲"
-  de: "德国|法兰克福|\\bDE\\b|🇩🇪"
-  claude: "美国|日本|德国|\\bUS\\b|\\bJP\\b|\\bDE\\b|🇺🇸|🇺🇲|🇯🇵|🇩🇪"
-  google: "美国|新加坡|\\bUS\\b|\\bSG\\b|🇺🇸|🇺🇲|🇸🇬"
-  openai: "日本|美国|\\bJP\\b|\\bUS\\b|🇯🇵|🇺🇸|🇺🇲"
-  ai-general: "日本|新加坡|美国|\\bJP\\b|\\bSG\\b|\\bUS\\b|🇯🇵|🇸🇬|🇺🇸|🇺🇲"
+  hk: "(?i)香港|港区|hong\\s*kong|\\bHK\\b|🇭🇰"
+  tw: "(?i)台湾|台灣|台北|新北|彰化|台区|taiwan|\\bTW\\b|🇹🇼"
+  jp: "(?i)日本|日区|东京|東京|大阪|埼玉|japan|tokyo|osaka|\\bJP\\b|🇯🇵"
+  sg: "(?i)新加坡|狮城|獅城|坡县|singapore|\\bSG\\b|🇸🇬"
+  kr: "(?i)韩国|韓國|首尔|首爾|春川|korea|seoul|\\bKR\\b|🇰🇷"
+  us: "(?i)美国|美國|美西|美东|美区|洛杉矶|圣何塞|西雅图|硅谷|纽约|达拉斯|芝加哥|united\\s*states|america|\\bUSA?\\b|🇺🇸|🇺🇲"
+  de: "(?i)德国|德國|德区|法兰克福|法蘭克福|germany|frankfurt|\\bDE\\b|🇩🇪"
+  uk: "(?i)英国|英國|英区|伦敦|倫敦|united\\s*kingdom|britain|london|\\b(UK|GB)\\b|🇬🇧"
+  claude: "(?i)美国|美國|日本|德国|德國|英国|英國|united\\s*states|japan|germany|united\\s*kingdom|\\b(USA?|JP|DE|UK|GB)\\b|🇺🇸|🇺🇲|🇯🇵|🇩🇪|🇬🇧"
+  google: "(?i)美国|美國|新加坡|狮城|日本|台湾|台灣|united\\s*states|singapore|japan|taiwan|\\b(USA?|SG|JP|TW)\\b|🇺🇸|🇺🇲|🇸🇬|🇯🇵|🇹🇼"
+  openai: "(?i)日本|美国|美國|新加坡|狮城|台湾|台灣|japan|united\\s*states|singapore|taiwan|\\b(JP|USA?|SG|TW)\\b|🇯🇵|🇺🇸|🇺🇲|🇸🇬|🇹🇼"
+  ai-general: "(?i)日本|新加坡|狮城|美国|美國|台湾|台灣|德国|德國|英国|英國|japan|singapore|united\\s*states|taiwan|germany|united\\s*kingdom|\\b(JP|SG|USA?|TW|DE|UK|GB)\\b|🇯🇵|🇸🇬|🇺🇸|🇺🇲|🇹🇼|🇩🇪|🇬🇧"
 
 rule-sections:
   local:
     - RULE-SET,private,DIRECT
     - RULE-SET,private-ip,DIRECT,no-resolve
-
-  service:
-    - RULE-SET,openai,ChatGPT/Codex
-    - AND,((RULE-SET,openai),(NETWORK,UDP)),REJECT
-    - RULE-SET,google-cn,DIRECT
-    - RULE-SET,youtube,香港优选
-    - RULE-SET,google,Google
-    - AND,((RULE-SET,google),(NETWORK,UDP)),REJECT
-    - RULE-SET,anthropic,Claude
-    - AND,((RULE-SET,anthropic),(NETWORK,UDP)),REJECT
-    - RULE-SET,ai-non-cn,AI普通服务
-    - AND,((RULE-SET,ai-non-cn),(NETWORK,UDP)),REJECT
-    - RULE-SET,tiktok,日本优选
 
   ads:
     - RULE-SET,ads,REJECT

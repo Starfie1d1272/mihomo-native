@@ -5,5 +5,4 @@
 
 lgbm-auto-update: false
 
-enable-ads-rule: true
-enable-fixed-egress-groups: false
+enable-ads-rule: false
