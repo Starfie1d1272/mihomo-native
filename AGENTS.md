@@ -16,10 +16,10 @@ When asked to install, configure, migrate, update, or troubleshoot this project,
 - `gateway.yaml`: shared OpenClash gateway baseline (Smart region groups).
 - `render.py`: deterministic YAML generator (maps optional per-device `core: standard | smart`).
 - `deploy/core-selection.md`: Standard vs. Smart core comparison, install sources, upgrade safety, and switching guide.
-- `deploy/<platform>/README.md`: platform installation, verification, update, and rollback commands.
+- `deploy/{platform}/README.md`: platform installation, verification, update, and rollback commands.
 - `skills/mihomo/SKILL.md`: operational skill for diagnostics, Controller APIs, and Smart/TUN maintenance.
 
-Read the relevant files before making changes. Reuse `deploy/<platform>/README.md` instead of inventing separate installation steps.
+Read the relevant files before making changes. Reuse `deploy/{platform}/README.md` instead of inventing separate installation steps.
 
 ## Deployment Workflow
 
@@ -63,27 +63,28 @@ Support all three starting points:
 Create or update `devices.local.yaml` **outside** this public repo based on `devices.example.yaml`:
 - Set `core: smart` or `core: standard` explicitly when overriding the platform default, and keep the installed binary aligned (`render.py` rejects conflicting `region-group-defaults.type` or Smart-only keys under `core: standard`).
 - Prefer extracting sensitive fields via a local script/tool rather than printing raw credentials into logs; keep private specs, backups, rendered files, and any temporary staging directories restricted (`0600`/`0700` on POSIX), and remove temporary copies containing credentials or provider caches after verification (while keeping the valid rollback backup and `cache.db`).
+- When migrating to a fresh HomeDir with a shared private repo, check whether shared `default-selected` differs from the user's previous client business-group selections; restore intended selections via the Controller API rather than copying `cache.db` across devices.
 - Single-provider setups can assign the same provider to `automatic` and `manual` (`reserve: []`) and remove unused example providers. Providers used **only** for `manual`/`reserve` must keep `health-check.enable: false`.
 - Never commit credentials, secrets, personal exceptions, or `dist/*.yaml` into this **public** repo (see `deploy/multi-device.md` for private config repos).
 
 ### 4. Render, bootstrap & validate
 
 - Install `requirements.txt` in `.venv` (avoiding PEP 668 errors) unless a compatible PyYAML is already available.
-- Render only the requested target: `render.py --devices <path> --target <target>`.
-- Prepare bootstrap resources before stopping an existing proxy if direct GitHub access is unavailable:
-  - **All modes**: `BundleMRS.7z` (from `MetaCubeX/meta-rules-dat` releases) + initial provider fetch capability/cache.
-  - **Smart + `prefer-asn: true`**: `<HomeDir>/ASN.mmdb` (otherwise auto-downloaded on init).
-  - **Smart + `uselightgbm: true`**: `<HomeDir>/Model.bin` (otherwise auto-downloaded on init).
-- Validate the candidate config against the real HomeDir with the **target** binary (`<target-mihomo> -t -d <HomeDir> -f <candidate.yaml>`). Use normal `sudo`/Polkit prompts—never ask for passwordless `sudo`.
+- Render only the requested target: `render.py --devices {path} --target {target}`.
+- Check bootstrap reachability before stopping an existing proxy; reuse valid caches or prepare offline resources only when needed:
+  - **All modes**: `BundleMRS.7z` (from `MetaCubeX/meta-rules-dat` releases), optional Zashboard static assets, and initial provider fetch capability/cache. HTTP rulesets without an explicit `path` use URL-hashed cache filenames—do not preseed guessed `rules/{name}.mrs` files, and missing bundle warnings are non-fatal once rulesets load cleanly.
+  - **Smart + `prefer-asn: true`**: `{HomeDir}/ASN.mmdb` (otherwise auto-downloaded on init).
+  - **Smart + `uselightgbm: true`**: `{HomeDir}/Model.bin` (otherwise auto-downloaded on init).
+- Validate the candidate config against the real HomeDir with the **target** binary (`{target-mihomo} -t -d {HomeDir} -f config.yaml.new`). Verify downloaded binary checksums before execution, and use normal `sudo`/Polkit/UAC prompts—never ask for passwordless `sudo`.
 - Do not run a second Mihomo instance on alternate ports while an existing TUN is active; follow render → validate → back up → replace → verify.
 
 ### 5. Deploy safely
 
-Follow `deploy/<platform>/README.md` (`linux`, `macos`, `windows`, or `openclash`) and `deploy/core-selection.md`:
+Follow `deploy/{platform}/README.md` (`linux`, `macos`, `windows`, or `openclash`) and `deploy/core-selection.md`:
 - Keep binary, config, and service definition aligned: back up all three before switching cores, validate the candidate with the target binary, and follow the platform guide's install/isolation steps (preventing package managers from overwriting Smart).
 - Keep the deployed filename stable (`config.yaml`) so `cache.db` selections and Smart statistics persist across updates.
 - Reuse existing system services when migrating; restart active services rather than relying on `enable --now`.
-- Stop conflicting TUN/DNS managers before activating Mihomo, keeping them installed until live verification passes. Confirm before interrupting an active remote session.
+- Stop conflicting TUN/DNS managers (and disable legacy client auto-start services/tasks) before activating Mihomo, keeping them installed until live verification passes. Warn the user before a brief network cutover, batch related privileged steps to minimize repeated prompts, and confirm before interrupting an active remote session.
 - On OpenClash, preserve firewall/Dnsmasq/LAN bypass/DHCP settings and inspect OpenClash's generated runtime YAML.
 
 ### 6. Verify actual operation
@@ -102,13 +103,11 @@ Never claim untested behavior has been verified.
 
 ### 7. Report concisely
 
-Summarize:
-- Installed versions, target deployed, local checkout path, private config path, Mihomo HomeDir, and Git commit SHA(s) for the public template (and private config repo if applicable).
-- Service status and active config path.
-- Actual Zashboard URL (`http://127.0.0.1:9090/ui/` on desktop, or the router's configured controller URL on gateways) — on first-time desktop setup, recommend installing it as a web app (PWA: Chrome/Edge "Install app" or macOS Safari "Add to Dock") and in Zashboard Settings enabling **Auto upgrade UI** and **Check core update** while keeping **Auto upgrade core** off (core upgrades should follow the package manager or `deploy/core-selection.md`).
-- Recommend installing the bundled `mihomo` Skill (`skills/mihomo/SKILL.md`) at user scope for ongoing diagnostics and maintenance across projects (`npx skills add Starfie1d1272/mihomo-unified-config --skill mihomo -g`, or via the current agent's native skill installation mechanism without requiring Node.js); offer to install it if the user agrees.
-- What was verified vs. what still needs manual checking.
-- Commands to stop or roll back.
+Lead with the actual Zashboard URL and essential user next steps, then provide technical details:
+- **Zashboard & next steps**: Actual Zashboard URL (`http://127.0.0.1:9090/ui/` on desktop, or the router's configured controller URL on gateways). On first-time desktop setup, recommend installing it as a web app (PWA: Chrome/Edge "Install app" or macOS Safari "Add to Dock"), enabling **Auto upgrade UI** and **Check core update** while keeping **Auto upgrade core** off (core upgrades should follow the package manager or `deploy/core-selection.md`), avoiding launching any migrated legacy GUI client's TUN/system proxy concurrently, and verifying reboot auto-start.
+- **Bundled Skill**: Recommend installing `skills/mihomo/SKILL.md` at user scope for ongoing diagnostics (`npx skills add Starfie1d1272/mihomo-unified-config --skill mihomo -g`, or via the agent's native skill directory without Node.js); offer to install it if agreed. Keep the installed upstream Skill updateable—store machine-specific paths or service names in local agent memory/notes rather than editing the installed upstream copy.
+- **Deployment summary**: Installed versions, target deployed, local checkout path, private config path, Mihomo HomeDir, service status, active config path, and Git commit SHA(s) for the public template (and private config repo if applicable).
+- **Verification & rollback**: Clearly separate verified checks from items still needing manual/reboot confirmation, and include stop/rollback commands.
 - **Multi-device reminder**: When shared configuration, private shared settings, or rendering logic changes, remind the user to regenerate and apply the configuration on other affected devices.
 
 Never include subscription URLs, tokens, or secrets in the summary.

@@ -67,9 +67,10 @@ roles:
 # Optional controller API secret (set a strong random string in your private devices.local.yaml)
 # secret: "replace-with-random-secret"
 
-# Initial preferred node for a business group (e.g. `Claude: "[ProviderB] JP-01"`).
-# Existing valid selections in cache.db take precedence on reload; use the Controller API
-# (`PUT /proxies/<group>`) to apply an immediate switch on existing devices.
+# Shared initial preferred node for a business group (e.g. `Claude: "[ProviderB] JP-01"`).
+# Applies on a fresh HomeDir (without inheriting a legacy client's runtime state); existing
+# valid selections in cache.db take precedence on reload, and `PUT /proxies/<group>` applies
+# immediate per-device switches.
 default-selected: {}
 
 devices:

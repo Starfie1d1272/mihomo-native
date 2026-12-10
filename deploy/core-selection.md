@@ -40,15 +40,15 @@ devices:
 
 ## Platform Installation Sources (Smart Core)
 
-Smart publishes rolling Alpha builds under [vernesong/mihomo `Prerelease-Alpha`](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (note: the latest `Alpha` branch HEAD may be ahead of the latest published release asset). Always match your exact CPU architecture (`amd64` / `arm64`):
+Smart publishes rolling Alpha builds under [vernesong/mihomo `Prerelease-Alpha`](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (note: the latest `Alpha` branch HEAD may be ahead of the latest published release asset). Enumerate the actual release assets for your exact CPU architecture (`amd64` / `arm64`) and verify SHA256 against `checksums.txt` before running the binary:
 
 - **Linux**: `.gz`, `.deb`, `.rpm`, and Arch `.pkg.tar.zst` assets are published directly on `Prerelease-Alpha`. To avoid package managers (`pacman`, `apt`, `dnf`) silently replacing Smart with official Mihomo—or to make A/B rollback trivial—you can either install Smart to `/usr/local/bin/mihomo-smart` and point a `systemd` drop-in (`systemctl edit mihomo`) at it, or hold/ignore the distro `mihomo` package if using the upstream package.
-- **macOS**: `darwin-arm64.gz` (Apple Silicon) and `darwin-amd64.gz` (Intel). Install to `/usr/local/bin/mihomo` (or `/usr/local/bin/mihomo-smart` and update `ProgramArguments` in `com.mihomo.daemon.plist`) so `brew upgrade` does not overwrite it.
-- **Windows**: `windows-amd64.zip` and `windows-arm64.zip`. Replace `C:\ProgramData\mihomo\mihomo.exe` while the WinSW service is stopped.
+- **macOS**: `mihomo-darwin-arm64-alpha-smart-{sha}.gz` (Apple Silicon) and `mihomo-darwin-amd64-alpha-smart-{sha}.gz` (Intel). Install to `/usr/local/bin/mihomo` (or `/usr/local/bin/mihomo-smart` and update `ProgramArguments` in `com.mihomo.daemon.plist`) so `brew upgrade` does not overwrite it.
+- **Windows**: `mihomo-windows-amd64-alpha-smart-{sha}.zip` and `mihomo-windows-arm64-alpha-smart-{sha}.zip`. Replace `C:\ProgramData\mihomo\mihomo.exe` while the WinSW service is stopped.
 - **OpenWrt**: Managed via OpenClash's Smart-capable `clash_meta` core.
 
 ## Upgrading & Switching Cores Safely
 
 - **Binary and config must match**: Official `MetaCubeX/mihomo` cannot load `type: smart` groups. Always back up both the working binary and `config.yaml`, validate the rendered candidate config with the **target** binary (`<target-binary> -t -d <HomeDir> -f config.yaml.new`), then switch both together.
-- **Critical upgrade pitfall (`release` vs `alpha` channel)**: In Smart's built-in updater (`POST /upgrade`), upgrading via `channel=release` downloads **official `MetaCubeX/mihomo`**, which strips Smart support and breaks `type: smart` configs. Keep Smart updates on `channel=alpha` (or update via your chosen installation channel), and never use the built-in updater to overwrite a package-manager-owned binary.
+- **Critical upgrade pitfall (`release` vs `alpha`/`auto` channel)**: In Smart's built-in updater (`POST /upgrade`), `channel=alpha` (and `auto` when already running `alpha-smart`) stays on Smart, whereas `channel=release` downloads **official `MetaCubeX/mihomo`**, which strips Smart support and breaks `type: smart` configs. Built-in / Zashboard auto-upgrade is supported for standalone binaries, though controlled upgrades (checksum + `-t` validation) remain the project default; never use the built-in updater to overwrite a package-manager-owned binary.
 - **Verification after switching to Smart**: Beyond standard connectivity checks, verify Zashboard Smart weights (`GET /group/weights`), UDP/QUIC guard behavior on AI services (Smart group `SupportUDP()` checks `!disableUDP` rather than pre-scanning every leaf node), and on macOS re-verify sleep/wake and network switching.
