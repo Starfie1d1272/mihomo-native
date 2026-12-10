@@ -3,9 +3,9 @@
 # and fill in your real subscription URLs, regions, services, and local network exceptions.
 #
 # Quick patterns (rendered deterministically by render.py — zero template DSL):
-# 1. Minimal single airport (1 visible group `国外流量`, zero region/service clutter):
-#    Put your provider in `roles.automatic`, leave `roles.manual: []` and `roles.reserve: []`,
-#    and omit `regions` / `services` / `fixed-egress`.
+# 1. Minimal single airport (1 visible group `国外流量` with both auto-selection and manual node picking):
+#    Put your provider in BOTH `roles.automatic` and `roles.manual`, leave `roles.reserve: []`,
+#    and omit `regions` / `services` / `fixed-egress` (or keep only the `regions` you actually have).
 # 2. Pure manual or self-hosted static VPS (zero auto groups, zero background probes):
 #    Define a `type: file` or `type: inline` provider, set `roles.automatic: []`,
 #    and put it in `roles.manual`. `国外流量` will select your nodes directly.

@@ -612,7 +612,7 @@ def build_groups_and_routing(
         if "proxies" in svc_cfg:
             if svc_cfg["proxies"]:
                 proxies_list.extend(str(p) for p in svc_cfg["proxies"])
-        elif auto_providers and not meta["prefer_manual_only"]:
+        elif "use" not in svc_cfg and auto_providers and not meta["prefer_manual_only"]:
             if svc_key == "google":
                 proxies_list.extend(available_region_choices(["us", "jp", "sg", "tw", "hk"]))
             elif svc_key == "openai":
@@ -706,7 +706,7 @@ def build_groups_and_routing(
             )
 
     # 5. Single ordered source of truth for service rules, UDP guards, and DNS policies.
-    # Each entry: (rule_set, target, udp_guard, emit_dns)
+    # Each entry: (rule_set, target, udp_guard, dns_enabled)
     def pick_target(primary: str, fallback_key: str | None = None) -> tuple[str, bool, bool]:
         if primary in service_targets:
             return (
@@ -720,7 +720,7 @@ def build_groups_and_routing(
                 service_udp_guards[fallback_key],
                 service_dns_enabled[fallback_key],
             )
-        return ("国外流量", True, False)
+        return ("国外流量", True, bool(SERVICE_SPECS[primary]["default_dns"]))
 
     openai_t, openai_udp, openai_dns = pick_target("openai", "ai")
     google_t, google_udp, google_dns = pick_target("google")
@@ -728,43 +728,57 @@ def build_groups_and_routing(
     ai_gen_t, ai_gen_udp, ai_gen_dns = pick_target("ai-general", "ai")
 
     ordered_bindings: list[tuple[str, str, bool, bool]] = [
-        ("openai", openai_t, openai_udp, openai_dns and openai_t not in ("DIRECT", "国外流量")),
+        ("openai", openai_t, openai_udp, openai_dns),
         ("google-cn", "DIRECT", False, False),
     ]
     if "youtube" in service_targets:
         yt_t = service_targets["youtube"]
-        ordered_bindings.append(
-            ("youtube", yt_t, service_udp_guards["youtube"], service_dns_enabled["youtube"] and yt_t != "DIRECT")
-        )
+        ordered_bindings.append(("youtube", yt_t, service_udp_guards["youtube"], service_dns_enabled["youtube"]))
     elif "google" in service_targets:
         # Keep YouTube on 国外流量 (both rule & DNS) before Google so google.mrs does not swallow YouTube.
         ordered_bindings.append(("youtube", "国外流量", False, True))
 
     ordered_bindings.extend(
         [
-            ("google", google_t, google_udp, google_dns and google_t not in ("DIRECT", "国外流量")),
-            ("anthropic", claude_t, claude_udp, claude_dns and claude_t not in ("DIRECT", "国外流量")),
-            ("ai-non-cn", ai_gen_t, ai_gen_udp, ai_gen_dns and ai_gen_t not in ("DIRECT", "国外流量")),
+            ("google", google_t, google_udp, google_dns),
+            ("anthropic", claude_t, claude_udp, claude_dns),
+            ("ai-non-cn", ai_gen_t, ai_gen_udp, ai_gen_dns),
         ]
     )
     if "tiktok" in service_targets:
         tt_t = service_targets["tiktok"]
-        ordered_bindings.append(
-            ("tiktok", tt_t, service_udp_guards["tiktok"], service_dns_enabled["tiktok"] and tt_t != "DIRECT")
-        )
+        ordered_bindings.append(("tiktok", tt_t, service_udp_guards["tiktok"], service_dns_enabled["tiktok"]))
 
-    # 6. Emit rules and ordered DNS policies from the same bindings
+    # 6. Emit rules and ordered DNS policies from the same bindings.
+    # Emit a DNS entry whenever a binding's target differs from the default `国外流量`
+    # OR when a subsequent DNS-enabled binding uses a different target (preventing
+    # overlapping rulesets such as google vs ai-non-cn or youtube vs google from diverging).
     sections = base.get("rule-sections", {})
     rules: list[str] = []
     rules.extend(sections.get("local", []))
     rules.extend(device.get("extra-rules", []))
 
+    profile_dns = profile.get("dns") if isinstance(profile.get("dns"), dict) else {}
+    domestic_dns = copy.deepcopy(
+        profile_dns.get("direct-nameserver")
+        or (profile_dns.get("nameserver-policy") or {}).get("rule-set:google-cn")
+        or ["https://dns.alidns.com/dns-query#DIRECT", "https://doh.pub/dns-query#DIRECT"]
+    )
+
     service_dns_policies: dict[str, list[str]] = {}
-    for rule_set, target, udp_guard, emit_dns in ordered_bindings:
+    for idx, (rule_set, target, udp_guard, dns_enabled) in enumerate(ordered_bindings):
         rules.append(f"RULE-SET,{rule_set},{target}")
         if udp_guard:
             rules.append(f"AND,((RULE-SET,{rule_set}),(NETWORK,UDP)),REJECT")
-        if emit_dns:
+        if not dns_enabled:
+            continue
+        later_diverges = any(
+            later_dns and later_target != target
+            for _, later_target, _, later_dns in ordered_bindings[idx + 1 :]
+        )
+        if target == "DIRECT":
+            service_dns_policies[f"rule-set:{rule_set}"] = copy.deepcopy(domestic_dns)
+        elif target != "国外流量" or later_diverges:
             service_dns_policies[f"rule-set:{rule_set}"] = [
                 f"https://1.1.1.1/dns-query#{target}",
                 f"https://1.0.0.1/dns-query#{target}",

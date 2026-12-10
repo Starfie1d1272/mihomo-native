@@ -423,6 +423,53 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             render.render_device("linux", spec)
 
+    def test_cross_ruleset_dns_alignment_and_explicit_service_use_isolation(self) -> None:
+        # 1. Default merged `ai: true`: google -> 国外流量 must precede ai-non-cn -> AI in DNS policy
+        #    so overlapping domains (e.g. gemini.google.com) resolve via the same group as rules.
+        ai_cfg = self.rendered["linux"]
+        ai_dns = ai_cfg["dns"]["nameserver-policy"]
+        ai_keys = list(ai_dns.keys())
+        self.assertIn("rule-set:google", ai_dns)
+        self.assertEqual(
+            ai_dns["rule-set:google"],
+            ["https://1.1.1.1/dns-query#国外流量", "https://1.0.0.1/dns-query#国外流量"],
+        )
+        self.assertLess(ai_keys.index("rule-set:google"), ai_keys.index("rule-set:ai-non-cn"))
+
+        # 2. Explicit `youtube: { target: DIRECT }` emits domestic DNS before `google` unless `dns: false`.
+        yt_direct = copy.deepcopy(self.spec)
+        yt_direct["services"] = {"google": True, "youtube": {"target": "DIRECT"}}
+        yt_cfg = render.render_device("linux", yt_direct)
+        yt_dns = yt_cfg["dns"]["nameserver-policy"]
+        yt_keys = list(yt_dns.keys())
+        self.assertEqual(yt_dns["rule-set:youtube"], yt_dns["rule-set:google-cn"])
+        self.assertLess(yt_keys.index("rule-set:youtube"), yt_keys.index("rule-set:google"))
+
+        yt_no_dns = copy.deepcopy(self.spec)
+        yt_no_dns["services"] = {"google": True, "youtube": {"target": "DIRECT", "dns": False}}
+        self.assertNotIn("rule-set:youtube", render.render_device("linux", yt_no_dns)["dns"]["nameserver-policy"])
+
+        # 3. Explicit `use: [manual]` does NOT silently prepend automatic region groups to `proxies`.
+        explicit_use = copy.deepcopy(self.spec)
+        explicit_use["services"] = {"openai": {"use": ["manual"]}}
+        ex_cfg = render.render_device("linux", explicit_use)
+        openai_group = next(g for g in ex_cfg["proxy-groups"] if g["name"] == "ChatGPT/Codex")
+        self.assertEqual(openai_group["use"], ["provider-b"])
+        self.assertNotIn("proxies", openai_group)
+
+        # 4. Single-airport dual-role (`automatic` + `manual`) exposes both `全网优选` and manual nodes in `国外流量`.
+        dual_single = copy.deepcopy(self.spec)
+        dual_single["providers"] = {"provider-a": dual_single["providers"]["provider-a"]}
+        dual_single["roles"] = {"automatic": ["provider-a"], "manual": ["provider-a"], "reserve": []}
+        dual_single["regions"] = []
+        dual_single["services"] = {}
+        dual_cfg = render.render_device("linux", dual_single)
+        main_g = next(g for g in dual_cfg["proxy-groups"] if g["name"] == "国外流量")
+        self.assertEqual(main_g["proxies"], ["全网优选", "DIRECT"])
+        self.assertEqual(main_g["use"], ["provider-a"])
+        # Minimal mode with no divergent targets emits no redundant service DNS entries.
+        self.assertNotIn("rule-set:google", dual_cfg["dns"]["nameserver-policy"])
+
     def test_extra_proxy_groups_appends_native_and_blocks_probe_leaks(self) -> None:
         ok_spec = copy.deepcopy(self.spec)
         ok_spec["devices"]["linux"]["extra-proxy-groups"] = [

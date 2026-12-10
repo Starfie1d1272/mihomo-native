@@ -24,22 +24,31 @@ npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 
 > Without Node.js, copy [`skills/mihomo/SKILL.md`](./skills/mihomo/SKILL.md) directly into your agent's global skills directory.
 
-**What the Skill prevents:**
-- **Ownership-first & Controller API-first**: Uses Mihomo's External Controller API for live inspection and switching—never overwrites GUI-generated runtime YAML behind the client's back and never spawns a competing second core while TUN is active.
-- **Mismatch circuit breaker**: If the agent's checks succeed while user apps fail—or edits vanish on restart—it stops patching the wrong layer and checks process ownership, config regeneration, and Windows MSIX AppData redirection.
-- **Battle-tested diagnostics**: Surgical teardown of hung streams (`DELETE /connections/<id>`), Smart weight inspection, zero-probe protection for metered providers, Zashboard 404 recovery, and node-dial DNS (`proxy-server-nameserver`) debugging.
+**What you can ask your agent right away:**
+- "Check which egress node ChatGPT is using right now and whether UDP guards are active."
+- "My Claude stream is hung—close only the stuck connection without restarting the core."
+- "Provider delay tests succeed, yet my browser cannot load sites—check rules, DNS, and live chains."
+- "Add a pinned local proxy port for my CLI / automation tool."
+
+**Built-in safety guardrails:** Ownership-first and Controller API-first operation (never overwrites GUI-generated runtime YAML or spawns a competing second core), mismatch circuit breaker (process ownership, config regeneration, Windows MSIX AppData redirection), zero-probe protection for metered providers, and Zashboard 404 recovery.
 
 ### Entry B: Always-On Native Mihomo Deployment
 
-Open Claude Code, Codex, Gemini CLI, or OpenCode inside this repository and start the [`AGENTS.md`](./AGENTS.md) workflow with one prompt:
+No manual clone required—start in any Claude Code, Codex, Gemini CLI, or OpenCode session pointing at [`AGENTS.md`](./AGENTS.md):
 
 ```text
-Use AGENTS.md in this repo to deploy Mihomo Native on this machine.
+Deploy or migrate this machine to Mihomo Native using AGENTS.md from https://github.com/Starfie1d1272/mihomo-native, reusing my existing subscriptions and settings where possible.
 ```
 
 1. **Preflight**: Detect OS/arch, existing proxy clients, local provider caches (redacted, zero secret leakage, no blind all-node probing), and network exceptions.
-2. **Recommend first**: Propose a lean configuration tailored to your real inventory (minimal single-airport, pure-manual/self-hosted nodes, multi-provider AI isolation, optional fixed listeners, or Smart core) without turning into a questionnaire bot.
+2. **Recommend first**: Propose a lean configuration tailored to your real inventory (single-airport auto + manual picking, pure-manual/self-hosted nodes, multi-provider AI isolation, optional fixed listeners, or Smart core) without turning into a questionnaire bot.
 3. **Deploy safely with offline recovery**: Validate with `mihomo -t`, swap atomically into your OS service manager (`systemd` / `launchd` / WinSW / OpenClash) + Zashboard, and deliver a lightweight local offline recovery helper and rollback path.
+
+## Day-to-Day Usage
+
+- **Zashboard UI**: Open `http://127.0.0.1:9090/ui/` on desktop (installable as a browser PWA). Closing the browser leaves the native background proxy service running uninterrupted.
+- **Agent-driven ops**: Ask your agent anytime to inspect egress, switch nodes, diagnose DNS/rule mismatches, or update configs safely.
+- **Offline recovery**: Use the bundled local control helper to check status, start/stop, restart, or roll back even without internet access or an active agent.
 
 ## Architecture
 

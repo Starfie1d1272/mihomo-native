@@ -24,22 +24,31 @@ npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 
 > 不使用 Node.js 时，直接将 [`skills/mihomo/SKILL.md`](./skills/mihomo/SKILL.md) 复制到你的 Agent 全局 Skills 目录即可。
 
-**这个 Skill 能帮你避免什么？**
-- **所有权优先 + Controller API 优先**：优先通过 External Controller API 排查与切节点，绝不绕过 GUI 强改运行态 YAML，绝不在现有 TUN 运行时私自拉起第二个内核实例。
-- **错位熔断机制**：当 Agent 自己测试通畅但用户应用仍不通、或重启后配置被覆盖时，立即停止在错误层打补丁，转而核查进程所有权、配置覆盖源与 Windows MSIX AppData 重定向。
-- **覆盖高频真实坑点**：长连接卡死精准断流（`DELETE /connections/<id>`）、Smart 权重排查、按量订阅零探活保护、Zashboard 404 修复与节点域名解析（`proxy-server-nameserver`）诊断。
+**装完后，你可以直接让 Agent 做这些事：**
+- 「帮我看看 ChatGPT 现在走的哪个出口，有没有触发 UDP 守卫？」
+- 「Claude 的长连接卡住了，帮我定位并精准断开旧连接，不要重启整个代理。」
+- 「机场节点能测速，但浏览器打不开网页，帮我查规则、DNS 和实际连接链。」
+- 「帮我给本地 CLI / 自动化工具单独配一个固定出口端口。」
+
+**背后内置的安全边界：** 所有权优先 + Controller API 优先（绝不绕过 GUI 强改运行态 YAML 或并行拉起第二个内核）、错位熔断（核查进程所有权、配置覆盖源与 Windows MSIX AppData 重定向）、按量订阅零探活保护与 Zashboard 404 自愈。
 
 ### 入口 B：原生常驻部署（Always-on 白盒服务）
 
-在仓库目录下打开 Claude Code / Codex / Gemini CLI / OpenCode，发送一句即可启动基于 [`AGENTS.md`](./AGENTS.md) 的自动化部署或迁移流程：
+无需手动克隆，直接在任意 Claude Code / Codex / Gemini CLI / OpenCode 会话中指向本仓库的 [`AGENTS.md`](./AGENTS.md) 即可自动完成部署或迁移：
 
 ```text
-帮我按这个仓库里的 AGENTS.md 为当前设备部署 Mihomo Native。
+帮我用 https://github.com/Starfie1d1272/mihomo-native 里的 AGENTS.md 为当前设备部署或迁移到 Mihomo Native，优先复用我现有的订阅和配置。
 ```
 
 1. **自动盘点**：识别 OS/架构、现有客户端、本地节点缓存（不泄露密钥、不盲目全量测速）与网络例外。
-2. **推荐优先**：按你的真实节点库存给出默认合理组合（单机场极简、纯手动/自建节点、多机场 AI 分流、本地固定出口或 Smart 内核），不搞冗长问卷。
+2. **推荐优先**：按你的真实节点库存给出默认合理组合（单机场自动+手选、纯手动/自建节点、多机场 AI 分流、本地固定出口或 Smart 内核），不搞冗长问卷。
 3. **安全切换与离线恢复**：`mihomo -t` 校验后再原子替换，配置系统服务（`systemd` / `launchd` / WinSW / OpenClash）+ Zashboard，并默认交付本地离线恢复命令与完整回滚路径。
+
+## 部署后的日常使用
+
+- **Zashboard 面板**：桌面默认访问 `http://127.0.0.1:9090/ui/`（建议安装为浏览器 PWA）；关闭浏览器窗口后，后台原生代理服务依然常驻运行。
+- **AI Agent 随时接管**：遇到慢节点、AI 出口异常或新需求时，直接用自然语言让装好 Skill 的 Agent 诊断或切换。
+- **本地离线恢复入口**：即使断网或没有在线 Agent，也可以用部署时附带的本地控制命令一键启停、查看状态或回滚。
 
 ## 架构一览
 
