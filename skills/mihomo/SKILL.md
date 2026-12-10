@@ -30,6 +30,8 @@ Query the user's configured Mihomo External Controller (`http://127.0.0.1:9090` 
 1. **Service & controller health**:
    - Check the system service (`systemctl status mihomo` on Linux, `launchctl print system/com.mihomo.daemon` on macOS, `mihomo-winsw.exe status` on Windows, or OpenClash status on OpenWrt).
    - Query `GET /version` and `GET /configs` for core version and mode.
+   - Runtime mode/TUN control via `PATCH /configs` (`{"mode":"rule"}` / `"global"` / `"direct"`, or `{"tun":{"enable":false}}`): runtime-only (does not rewrite YAML; reload/restart restores configured defaults). Fixed listeners bound to explicit proxy groups bypass ordinary mode selection, and disabling TUN keeps explicit listeners and the Controller active.
+   - Use the platform service manager to fully stop/start the core (stopping Mihomo also stops its hosted Controller/UI).
 2. **Providers, rulesets & proxy groups**:
    - `GET /providers/proxies` and `GET /providers/rules` to verify subscriptions and `.mrs` rulesets loaded cleanly.
    - `GET /rules` to inspect active routing rules.

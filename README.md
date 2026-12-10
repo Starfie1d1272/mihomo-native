@@ -135,6 +135,15 @@ Zashboard is downloaded and hosted automatically by Mihomo via `external-ui-url`
 
 For quick daily access, install it as a desktop web app (PWA): use Chrome/Edge **Install app**, or **File → Add to Dock** in Safari on macOS. Closing the dashboard window does not stop the Mihomo system service. *(On OpenClash gateways, open the dashboard at your router's configured OpenClash controller address.)*
 
+### Daily Controls
+
+Use Zashboard to switch nodes, change routing mode, or toggle TUN on the fly (runtime changes do not modify your YAML and reset to configured defaults on reload or restart):
+
+- **Rule mode**: recommended default—applies domestic direct, AI egress, and automatic region routing.
+- **Global / Direct mode**: temporarily bypasses ordinary routing rules for general traffic; fixed-egress listeners bound to specific proxy groups stay independent.
+- **Toggle TUN off**: stops transparent system proxying while keeping explicit local proxy listeners and Zashboard active.
+- **Stop or start Mihomo completely**: use your platform's system service manager (see your platform guide); stopping the service also stops local proxy ports and Zashboard.
+
 ## Manage Your Proxy with an Agent
 
 In addition to Zashboard, you can use Codex, Claude Code, Cursor, Gemini CLI, DSH, Hermes, or other coding agents to inspect and maintain your proxy setup from any workspace.
