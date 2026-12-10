@@ -1,17 +1,9 @@
 # Shared OpenClash gateway baseline (home / dorm routers)
 # OpenClash manages TUN, Dnsmasq, firewall and LAN bypass; this layer supplies business policy.
+# Gateways default to `core: smart` (vernesong/mihomo) and inherit shared probe defaults from
+# base.yaml. Set `core: standard` per device if running official MetaCubeX/mihomo instead.
 
 lgbm-auto-update: false
-
-region-group-defaults:
-  type: smart
-  url: https://www.cloudflare.com/robots.txt
-  interval: 300
-  lazy: true
-  policy-priority: "IEPL:1.15"
-  prefer-asn: true
-  uselightgbm: false
-  collectdata: false
 
 enable-ads-rule: true
 enable-fixed-egress-groups: false

@@ -1,6 +1,15 @@
 # Neutral example device & provider specification.
-# Copy to a private location outside this public repo (e.g. Knowledge_Base/Proxy/devices.local.yaml)
+# Copy to a private location outside this public repo (e.g. ../mihomo-private/devices.local.yaml)
 # and fill in your real subscription URLs and local network exceptions.
+#
+# Quick decision guide for agents and users:
+# - Single subscription: put the same provider in both `roles.automatic` and `roles.manual`,
+#   set `roles.reserve: []`, and remove unused `provider-b` / `provider-c` entries.
+# - Local static node YAML (no subscription URL): use `type: file` (path relative to HomeDir
+#   with a `proxies:` list) or `type: inline` (`payload:`) instead of `type: http`.
+# - Per-device `core`: omit to keep defaults (desktop: `standard`, gateway: `smart`), or set
+#   `core: smart` on desktops to switch the 5 hidden region groups to Smart (requires the
+#   vernesong/mihomo Smart binary). See deploy/core-selection.md before switching.
 
 providers:
   provider-a:
@@ -43,44 +52,75 @@ providers:
       additional-prefix: "[ProviderC] "
 
 roles:
+  # Nodes eligible for automatic region selection and background health checks.
+  # Prefer reliable flat-rate providers suitable for periodic probes.
   automatic:
     - provider-a
+  # User-selected nodes for Claude (manual-only) and AI/fixed-egress options.
+  # Manual-only providers must keep `health-check.enable: false`.
   manual:
     - provider-b
+  # Optional backup pool exposed in manual/fixed-egress selectors; reserve-only providers are never auto-probed.
   reserve:
     - provider-c
 
+# Optional controller API secret (set a strong random string in your private devices.local.yaml)
+# secret: "replace-with-random-secret"
+
+# Shared initial preferred node for a business group (e.g. `Claude: "[ProviderB] JP-01"`).
+# Applies on a fresh HomeDir (without inheriting a legacy client's runtime state); existing
+# valid selections in cache.db take precedence on reload, and `PUT /proxies/<group>` applies
+# immediate per-device switches.
 default-selected: {}
 
 devices:
   linux:
     kind: client
+    # Optional core selection: `standard` (default, MetaCubeX/mihomo + url-test) or `smart` (vernesong/mihomo).
+    # `region-group-defaults.type` and Smart-only keys must match `core` (render.py rejects conflicts).
+    # core: smart
+    # Optional Smart-only tuning (applied on top of the Smart baseline when `core: smart`):
+    # - `policy-priority`: matches node name/regex (first match wins, positive factor only; >1 raises priority,
+    #   <1 lowers priority; some selection paths compare priority before latency).
+    # - `prefer-asn: true` (default in Smart): auto-downloads <HomeDir>/ASN.mmdb and may trigger extra DNS lookups.
+    # - `uselightgbm: false` (default): Smart still adapts to live traffic when disabled; enable only for A/B comparison.
+    # - `collectdata: false` (default): keep false unless collecting training CSVs (logs visited targets).
+    # - `tolerance: 50` (inherited from base.yaml): starting value; preserves existing ordering within 50ms in Smart.
+    # region-group-defaults:
+    #   policy-priority: "IEPL:1.15"
+    # Preserve legacy local proxy listeners if existing local tools depend on them:
+    # mixed-port: 7890
     tun:
       auto-redirect: true
       dns-mode: hijack
       strict-route: true
+    # `extra-fake-ip-filter` only bypasses Fake-IP; also add `extra-rules` if a VPN/corporate endpoint must force DIRECT.
     extra-fake-ip-filter:
       - "vpn.example.com"
       - "+.vpn.example.com"
 
   windows:
     kind: client
+    # core: smart
     tun:
       dns-mode: hijack
       strict-route: true
+      # Optional route exclusions (adapt CIDR to your actual LAN subnet, e.g. 10.0.0.0/8 or 192.168.0.0/16;
+      # "::/0" bypasses IPv6 rather than disabling OS IPv6).
       route-exclude-address:
         - 192.168.0.0/16
-        - "::/0"
     extra-fake-ip-filter:
       - "vpn.example.com"
       - "+.vpn.example.com"
 
   macos:
     kind: client
+    # core: smart
     tun:
       dns-mode: native
     dns:
       nameserver-policy:
+        # Adapt `en0` to your active macOS interface (e.g. Wi-Fi is typically en0; Ethernet may differ).
         "rule-set:private":
           - "dhcp://en0"
     extra-fake-ip-filter:
@@ -89,15 +129,21 @@ devices:
 
   gateway-home:
     kind: gateway
-    extra-rules:
-      - DOMAIN-KEYWORD,synology,DIRECT
-      - DOMAIN-KEYWORD,quickconnect,DIRECT
-      - DST-PORT,6881-6889,DIRECT
-      - DST-PORT,51413,DIRECT
+    # Gateways default to `core: smart`. Set `core: standard` if running official MetaCubeX/mihomo instead.
+    # Optional Smart node priority (matches node name/regex; first match wins, positive factor only):
+    # region-group-defaults:
+    #   policy-priority: "IEPL:1.15"
+    # Optional device-specific DIRECT rules (e.g. local NAS / BitTorrent):
+    # extra-rules:
+    #   - DOMAIN-KEYWORD,synology,DIRECT
+    #   - DOMAIN-KEYWORD,quickconnect,DIRECT
+    #   - DST-PORT,6881-6889,DIRECT
+    #   - DST-PORT,51413,DIRECT
     cn-ip-no-resolve: true
 
   gateway-dorm:
     kind: gateway
     ipv6: false
+    # Recommended on memory-constrained routers; keep `uselightgbm: false` on low-RAM gateways.
     geodata-loader: memconservative
     cn-ip-no-resolve: true

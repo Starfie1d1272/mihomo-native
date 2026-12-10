@@ -5,15 +5,22 @@ on:
     branches: [main]
   pull_request:
 
-jobs:
-  validate:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+permissions:
+  contents: read
 
-      - uses: actions/setup-python@v5
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.15"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
 
       - name: Install dependencies
         run: pip install -r requirements.txt
@@ -24,13 +31,122 @@ jobs:
       - name: Run behavioral contract tests
         run: python3 -m unittest discover -s tests -v
 
-      - name: Verify generated configs with official Mihomo
+  core-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Verify all 5 targets in Standard mode with official Mihomo
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          python3 - <<'PY'
+          import copy, pathlib, render
+          spec = render.load_yaml(pathlib.Path("devices.example.yaml"))
+          out = pathlib.Path("dist/ci-standard")
+          out.mkdir(parents=True, exist_ok=True)
+          for target in spec["devices"]:
+              s = copy.deepcopy(spec)
+              s["devices"][target]["core"] = "standard"
+              render.write_config_atomic(out / f"{target}.yaml", target, render.render_device(target, s))
+          PY
+
           MIHOMO_VER="v1.19.34"
-          curl -fsSL "https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_VER}/mihomo-linux-amd64-${MIHOMO_VER}.gz" -o mihomo.gz
+          ASSET_NAME="mihomo-linux-amd64-${MIHOMO_VER}.gz"
+          read -r STD_URL STD_SHA256 < <(python3 - "${MIHOMO_VER}" "${ASSET_NAME}" <<'PY'
+          import json, os, sys, urllib.request
+          ver, asset_name = sys.argv[1], sys.argv[2]
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/MetaCubeX/mihomo/releases/tags/{ver}",
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+                  "User-Agent": "mihomo-native-ci",
+              },
+          )
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              data = json.load(resp)
+          assets = {a["name"]: a for a in data.get("assets", [])}
+          asset = assets.get(asset_name)
+          if not asset:
+              raise SystemExit(f"Asset {asset_name} not found in MetaCubeX/mihomo {ver}")
+          digest = asset.get("digest") or ""
+          sha = digest.removeprefix("sha256:") if digest.startswith("sha256:") else ""
+          if not sha and "sha256sums" in assets:
+              sreq = urllib.request.Request(
+                  assets["sha256sums"]["browser_download_url"],
+                  headers={"User-Agent": "mihomo-native-ci"},
+              )
+              with urllib.request.urlopen(sreq, timeout=20) as sresp:
+                  for line in sresp.read().decode("utf-8").splitlines():
+                      parts = line.split()
+                      if len(parts) >= 2 and parts[1].lstrip("*") == asset_name:
+                          sha = parts[0]
+                          break
+          if not sha:
+              raise SystemExit(f"No SHA256 digest available for {asset_name}")
+          print(asset["browser_download_url"], sha)
+          PY
+          )
+          curl -fsSL "${STD_URL}" -o mihomo.gz
+          echo "${STD_SHA256}  mihomo.gz" | sha256sum -c -
           gunzip -f mihomo.gz
           chmod +x mihomo
-          # Validate desktop client targets (gateways use Smart branch extension fields)
-          for target in linux windows macos; do
-            ./mihomo -t -f "dist/${target}.yaml"
+          for target in linux windows macos gateway-home gateway-dorm; do
+            ./mihomo -t -f "dist/ci-standard/${target}.yaml"
+          done
+
+      - name: Verify all 5 targets in Smart mode with upstream Smart Alpha (compatibility check)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import copy, pathlib, render
+          spec = render.load_yaml(pathlib.Path("devices.example.yaml"))
+          out = pathlib.Path("dist/ci-smart")
+          out.mkdir(parents=True, exist_ok=True)
+          for target in spec["devices"]:
+              s = copy.deepcopy(spec)
+              s["devices"][target]["core"] = "smart"
+              render.write_config_atomic(out / f"{target}.yaml", target, render.render_device(target, s))
+          PY
+
+          read -r SMART_URL SMART_SHA256 < <(python3 - <<'PY'
+          import json, os, re, urllib.request
+          req = urllib.request.Request(
+              "https://api.github.com/repos/vernesong/mihomo/releases/tags/Prerelease-Alpha",
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+                  "User-Agent": "mihomo-native-ci",
+              },
+          )
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              data = json.load(resp)
+          pattern = re.compile(r"^mihomo-linux-amd64-alpha-smart-[0-9a-f]+\.gz$")
+          matches = [a for a in data.get("assets", []) if pattern.match(a.get("name", ""))]
+          if not matches:
+              raise SystemExit("No matching Smart linux-amd64 asset found in Prerelease-Alpha")
+          asset = matches[0]
+          digest = asset.get("digest") or ""
+          if not digest.startswith("sha256:"):
+              raise SystemExit(f"No SHA256 digest available for {asset.get('name')}")
+          print(asset["browser_download_url"], digest.removeprefix("sha256:"))
+          PY
+          )
+          echo "Resolved Smart Alpha asset: ${SMART_URL}"
+          curl -fsSL "${SMART_URL}" -o mihomo-smart.gz
+          echo "${SMART_SHA256}  mihomo-smart.gz" | sha256sum -c -
+          gunzip -f mihomo-smart.gz
+          chmod +x mihomo-smart
+          ./mihomo-smart -v
+          for target in linux windows macos gateway-home gateway-dorm; do
+            ./mihomo-smart -t -f "dist/ci-smart/${target}.yaml"
           done

@@ -13,7 +13,7 @@
    - 规则格式：统一采用 Mihomo 原生 `.mrs` 二进制规则集，并声明 `path-in-bundle` 支持 `BundleMRS.7z` 离线冷启动。
    - 规则精简：已被上游完整覆盖的 AI 域名不再手工重复维护；下载优化优先使用国区集合（`steam@cn`、`category-game-platforms-download@cn`、`nvidia@cn`、`microsoft@cn`、`apple-cn`）。
 3. **防探活泄露边界**：
-   - 处于 `manual` / `reserve` 角色的按量或固定出口订阅，强制 `health-check.enable: false`。
+   - 仅承担 `manual` / `reserve` 角色（不同时属于 `automatic`）的按量或固定出口订阅，强制 `health-check.enable: false`；是否允许后台探活取决于该 Provider 是否承担 `automatic` 角色，而非是否同时被手动组引用。
    - 引用 `manual` / `reserve` 的 `select` 策略组严禁声明 `url` 或 `interval`，防止内核反向注册周期健康检查。
 4. **AI 服务出口隔离与条件 UDP 守卫**：
    - 每条指向 `ChatGPT/Codex`、`Claude`、`Google`、`AI普通服务` 的规则后，紧跟同范围 `AND,((RULE-SET,<name>),(NETWORK,UDP)),REJECT`。
@@ -22,7 +22,8 @@
 
 ## 2. 桌面三端统一基线（Native Mihomo + Zashboard）
 
-- **内核与管理面**：官方稳定版 Mihomo（推荐 v1.19.33+）+ Zashboard（`external-ui-url` 原生托管）。
+- **内核与管理面**：默认使用官方稳定版 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases)（`core: standard`，推荐 v1.19.33+），并正式支持可选 [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) Smart 内核（`core: smart`）；管理面统一由 Zashboard（`external-ui-url` 原生托管）承担。
+- **内核模式与业务分流正交**：切换 `core: smart` 仅替换 5 个隐藏地区优选组的选路机制（`type: smart`、`prefer-asn: true`、`uselightgbm: false`、`collectdata: false`），不改变 8/5 个可见业务组、Claude 手动隔离、ChatGPT/Google 业务探活 Fallback、`manual/reserve` 零探活边界、`.mrs` 规则集与 DNS/TUN 架构。详见 [`deploy/core-selection.md`](./deploy/core-selection.md)。
 - **协议栈与 DNS**：统一 `tun.stack: mips`、`dns.enhanced-mode: fake-ip`、`tcp-concurrent: true`、`unified-delay: true`、`find-process-mode: off`。
 - **系统 DNS 接管（仅保留真实平台差异）**：
   - Linux：`systemd` + `tun.auto-redirect: true` + `tun.dns-mode: hijack` + `tun.strict-route: true`。
