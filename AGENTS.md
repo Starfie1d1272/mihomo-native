@@ -92,7 +92,7 @@ Follow `deploy/{platform}/README.md` (`linux`, `macos`, `windows`, or `openclash
 
 `mihomo -t` validates configuration parsing and initializes required local resources (which may download `ASN.mmdb` or `Model.bin`), but does **not** verify live traffic, DNS, TUN routing, or proxy usability. Verify as applicable:
 - Service is active and survives reload/restart.
-- Adapt `region-filters` and `default-selected` to real available node regions (do not mislabel unrelated regions as fixed-country egress).
+- Adapt `region-filters` and `default-selected` to real available node regions, and on single-region or small subscriptions confirm default business groups (YouTube, TikTok, AI, etc.) resolve to usable nodes—adjust group targets or defaults rather than stuffing mismatched regions into named region groups or mislabeling fixed-country egress.
 - DNS resolution, browsing, domestic `DIRECT` (including CN downloads), overseas proxy, AI egress, and LAN/VPN access work.
 - Zashboard opens (`http://127.0.0.1:9090/ui/` on desktop, or router controller URL on gateways) with loaded providers and rulesets.
 - If **Smart** is enabled: confirm `GET /version` reports Smart, check `GET /group/weights` (empty weights before traffic accumulates do not alone prove failure), and verify AI UDP/QUIC behavior.

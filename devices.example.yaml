@@ -105,7 +105,8 @@ devices:
     tun:
       dns-mode: hijack
       strict-route: true
-      # Optional route exclusions: 192.168.0.0/16 bypasses LAN; "::/0" bypasses IPv6 (not an OS IPv6 disable switch).
+      # Optional route exclusions (adapt CIDR to your actual LAN subnet, e.g. 10.0.0.0/8 or 192.168.0.0/16;
+      # "::/0" bypasses IPv6 rather than disabling OS IPv6).
       route-exclude-address:
         - 192.168.0.0/16
     extra-fake-ip-filter:
@@ -119,6 +120,7 @@ devices:
       dns-mode: native
     dns:
       nameserver-policy:
+        # Adapt `en0` to your active macOS interface (e.g. Wi-Fi is typically en0; Ethernet may differ).
         "rule-set:private":
           - "dhcp://en0"
     extra-fake-ip-filter:
@@ -131,11 +133,12 @@ devices:
     # Optional Smart node priority (matches node name/regex; first match wins, positive factor only):
     # region-group-defaults:
     #   policy-priority: "IEPL:1.15"
-    extra-rules:
-      - DOMAIN-KEYWORD,synology,DIRECT
-      - DOMAIN-KEYWORD,quickconnect,DIRECT
-      - DST-PORT,6881-6889,DIRECT
-      - DST-PORT,51413,DIRECT
+    # Optional device-specific DIRECT rules (e.g. local NAS / BitTorrent):
+    # extra-rules:
+    #   - DOMAIN-KEYWORD,synology,DIRECT
+    #   - DOMAIN-KEYWORD,quickconnect,DIRECT
+    #   - DST-PORT,6881-6889,DIRECT
+    #   - DST-PORT,51413,DIRECT
     cn-ip-no-resolve: true
 
   gateway-dorm:
