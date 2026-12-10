@@ -22,7 +22,7 @@ Operational skill for diagnosing, controlling, and maintaining any Mihomo-based 
 1. **Discover the active owner & Controller**:
    - Check the running Mihomo/GUI process and its listening External Controller (loopback TCP such as `127.0.0.1:9090` / `9097`, Unix socket on macOS/Linux, or Windows named pipe).
    - On **Clash Verge Rev**: if the External Controller is disabled or unreachable, ask the user to enable it in the GUI (`Settings -> Clash Settings -> External Controller`, bound to loopback with a secret/auth). Do **not** edit `verge.yaml` / `clash-verge.yaml` behind the GUI's back or launch a second core.
-   - On **OpenClash**: remember OpenClash rewrites provider/ruleset paths and may inject DNS or Smart overrides at runtime—always inspect the router's generated runtime YAML alongside the Controller API.
+   - On **OpenClash**: remember OpenClash rewrites provider/ruleset paths and may inject DNS, Smart overrides, and controller authentication (`secret`) at runtime—always inspect the router's generated runtime YAML alongside the Controller API, and resolve the active controller secret locally from that runtime config rather than the uploaded source YAML.
 2. **Apply changes through the rightful layer**:
    - Temporary node switches, mode checks, and connection resets -> **Controller API**.
    - TUN toggles and service lifecycle -> the active client's own supported interface (GUI or OpenClash) so client state stays synchronized.

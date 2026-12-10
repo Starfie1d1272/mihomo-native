@@ -16,7 +16,7 @@ Gateways keep OpenClash to manage Dnsmasq integration, OpenWrt firewall rules, a
 ## Install / Migrate
 
 1. Back up your currently working OpenClash config file on the router.
-2. Upload rendered `dist/gateway-*.yaml` as your OpenClash config source (and optionally place `BundleMRS.7z` in the OpenClash core directory).
+2. Upload rendered `dist/gateway-*.yaml` as your OpenClash config source (and optionally place `BundleMRS.7z` in the OpenClash core directory). On minimal routers without `sftp-server`, transfer over SSH directly (`ssh root@<router> 'cat > /etc/openclash/config/<name>.yaml' < dist/<name>.yaml`).
 3. Keep existing `ASN.mmdb` intact when running `core: smart` with `prefer-asn: true`.
 
 ## Validate
