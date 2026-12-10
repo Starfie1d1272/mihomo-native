@@ -104,7 +104,7 @@ Never claim untested behavior has been verified.
 Summarize:
 - Installed versions, target deployed, local checkout path, private config path, Mihomo HomeDir, and Git commit SHA(s) for the public template (and private config repo if applicable).
 - Service status and active config path.
-- Actual Zashboard URL (`http://127.0.0.1:9090/ui/` on desktop, or the router's configured controller URL on gateways) — recommend installing desktop Zashboard as a web app (PWA: Chrome/Edge "Install app" or macOS Safari "Add to Dock").
+- Actual Zashboard URL (`http://127.0.0.1:9090/ui/` on desktop, or the router's configured controller URL on gateways) — on first-time desktop setup, recommend installing it as a web app (PWA: Chrome/Edge "Install app" or macOS Safari "Add to Dock") and in Zashboard Settings enabling **Auto upgrade UI** and **Check core update** while keeping **Auto upgrade core** off (core upgrades should follow the package manager or `deploy/core-selection.md`).
 - Recommend installing the bundled `mihomo` Skill (`skills/mihomo/SKILL.md`) at user scope for ongoing diagnostics and maintenance across projects (`npx skills add Starfie1d1272/mihomo-unified-config --skill mihomo -g`, or via the current agent's native skill installation mechanism without requiring Node.js); offer to install it if the user agrees.
 - What was verified vs. what still needs manual checking.
 - Commands to stop or roll back.
