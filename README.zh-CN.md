@@ -1,40 +1,43 @@
 # mihomo-unified-config
 
-**一套配置，统一桌面与路由器代理——桌面跑原生 Mihomo，网关跑 OpenClash，统一用 Zashboard 管理。**
+**一套简洁、可维护的 Mihomo 配置，为开发者的日常网络而设计。**
 
-[English](./README.md) · [架构与策略边界 (`POLICY.md`)](./POLICY.md) · [Agent 部署指引 (`AGENTS.md`)](./AGENTS.md)
+[English](./README.md) · [设计文档 (`POLICY.md`)](./POLICY.md) · [Agent 部署指引 (`AGENTS.md`)](./AGENTS.md) · [运维 Skill (`skills/mihomo/SKILL.md`)](./skills/mihomo/SKILL.md)
 
-## 为什么从 Clash Verge 或机场客户端迁到这里？
+在 Linux、macOS、Windows 和 OpenWrt 路由器上复用同一套分流策略，像管理代码一样管理、审查和迁移你的代理配置。
 
-市面上代理客户端很多（Clash Verge Rev、Mihomo Party、各家机场套壳客户端），但桌面端本质上都是在同一个 Mihomo 内核外面套一层 GUI 来管订阅、开 TUN、看面板。只要你用超过一台设备，很快就会遇到几个老问题：每台机器各有一套零散的 Merge 覆写脚本、面板里堆了三四十个杂乱策略组、AI 节点动不动漂移或者 UDP 漏流、Steam/NVIDIA 国内高速下载被误送进代理烧流量。
+桌面端原生运行 Mihomo 并由 [Zashboard](https://github.com/Zephyruso/zashboard) 按需管理，网关端保留 OpenClash。支持单订阅、多订阅及本地节点文件，并针对 AI 服务、软件开发和日常下载提供实用的默认分流。
 
-Mihomo 官方内核（`>= v1.19.33`）现在已经原生补齐了 `mips` 协议栈、系统级 `tun.dns-mode` 以及内置托管 [Zashboard](https://github.com/Zephyruso/zashboard)，其实不再需要额外常驻一个重型桌面套壳：
+## 特性
 
-- **去套壳、原生轻量**：桌面三端直接由系统服务托管官方 Mihomo（`systemd` / `launchd` / WinSW），内核通过 `external-ui-url` 原生拉取并托管 [Zashboard](https://github.com/Zephyruso/zashboard)，打开 `http://127.0.0.1:9090/ui/` 即可管理，还能一键安装为桌面网页应用（PWA），获得独立窗口却零常驻套壳开销。
-- **一套规则定义，告别配置漂移**：Linux、macOS、Windows 和 OpenClash 路由器共用同一份 `base.yaml` 分流策略，不再每台机器各维护一套互相打架的 Merge 覆写脚本（修改公共模板后，各设备按需重新渲染并部署即可保持一致）。
-- **开箱即用的实战分流**：桌面端只保留 **8 个可见策略组**（网关 **5 个**）；Claude / ChatGPT / Google / 普通 AI 独立出口隔离并带条件 UDP 守卫；Steam、NVIDIA、Microsoft、Apple 国区 CDN 自动走直连。
-- **单订阅 / 多订阅都好用**：只有一家机场也能直接跑；多订阅时可把自动测速池和按量计费的固定出口彻底隔离，避免后台探活白烧流量。
-- **Agent-first 部署**：把一句提示词扔给本地 Coding Agent，自动完成环境探测、旧配置迁移、渲染校验和回滚保护；同时也保留完整、可独立执行的手动部署路径。
+- **Configuration as Code** — 公共分流策略由清晰、可版本管理的 YAML（`base.yaml`）定义，与个人订阅和设备差异分离，方便审查、回滚与跨设备复用。
+- **原生运行，按需管理** — 桌面端由系统服务托管 Mihomo（`systemd` / `launchd` / WinSW），通过 Zashboard 管理节点和实时连接，无需常驻额外的桌面代理管理进程。
+- **跨设备复用** — 桌面端与 OpenClash 网关共享同一套分流策略，各设备按需渲染部署，不再维护多份互相漂移的手工覆写脚本。
+- **面向开发者的分流** — ChatGPT/Codex、Claude、Google 与其他 AI 服务支持独立出口选择（并为不支持 UDP 的节点提供条件 UDP 守卫），Steam、NVIDIA、Microsoft、Apple 等国内下载 CDN 优先直连。
+- **简洁的面板结构** — 桌面端 8 个可见策略组，网关端 5 个，兼顾自动优选与手动固定出口。
+- **灵活的订阅管理** — 支持单订阅、本地节点文件（`file`/`inline`）或多订阅组合，可将自动测速池与按量计费的手动专用订阅分开管理（手动专用订阅不参与定期测速）。
+- **Agent 友好** — 可直接让本地 Coding Agent 协助安装、迁移和排查问题，同时提供完整可独立执行的手动部署指南。
 
 ## 快速开始
 
-### 方式一：用 AI Agent 自动部署（推荐）
+### 方式一：使用 AI Agent 部署（推荐）
 
-把下面这段话直接发给有本地终端能力的 Claude Code、Codex、Gemini CLI 或 Cursor：
+把下面这段话发给 Codex、Claude Code、Gemini CLI、Cursor 或其他具有本地终端能力的 Agent：
 
 ```text
-请阅读以下部署指引，检查我当前的系统和已有代理环境，帮我安装或迁移至 mihomo-unified-config，并验证实际运行情况。保留现有可用配置作为回滚方案。
+请根据以下指引，帮我在当前设备上部署或迁移至 mihomo-unified-config，优先复用已有的代理配置和订阅，并验证实际运行情况，同时保留回滚路径。
 
 https://raw.githubusercontent.com/Starfie1d1272/mihomo-unified-config/main/AGENTS.md
 ```
 
-无论你现在处于哪种状态都能直接接上：
-- **已经在用 Clash Verge / Mihomo / 机场客户端**：Agent 会直接从你现有的本地配置里提取订阅链接、自定义 UA 和内网例外，并保留原客户端作为回滚方案，验收通过前不会卸载。
-- **从零开始、手头只有机场账号**：去你的机场后台找到 **Clash / Mihomo 订阅链接**（通常叫“复制 Clash 订阅”或“一键导入 Clash”），Agent 询问时粘贴给它即可。
+支持三种起点：
+- **已有代理客户端**（Clash Verge Rev、Mihomo Party、服务商客户端、OpenClash）：Agent 会检查现有配置与订阅元数据，迁移可用的订阅、自定义请求头及内网例外。
+- **已有本地配置或节点文件**：即使手头只有静态节点 YAML 而没有订阅链接，也可以直接复用 Mihomo 原生的 `file` / `inline` Provider，无需订阅转换器。
+- **从零开始**：去你的代理服务商后台复制 Clash / Mihomo 订阅链接，按 Agent 提示填入即可。
 
 ### 方式二：手动部署
 
-**前置要求**：官方 [Mihomo](https://github.com/MetaCubeX/mihomo/releases) `>= v1.19.33`、**Python 3.10+**（CI 用 3.15 跑测试，本地无需为了渲染 YAML 专门升级系统 Python），以及至少一个 Clash/Mihomo 订阅链接。
+**前置要求**：官方 [Mihomo](https://github.com/MetaCubeX/mihomo/releases) `>= v1.19.33`、**Python 3.10+**（CI 使用 3.15，本地无需专门升级系统 Python），以及 Clash/Mihomo 订阅链接或本地节点 YAML。
 
 1. **克隆仓库**
 
@@ -43,7 +46,7 @@ https://raw.githubusercontent.com/Starfie1d1272/mihomo-unified-config/main/AGENT
    cd mihomo-unified-config
    ```
 
-2. **创建虚拟环境并安装 PyYAML**（避免 Arch / Debian / macOS 触发 PEP 668 系统 Python 报错）
+2. **创建虚拟环境并安装 PyYAML**（避免触发 PEP 668 系统 Python 限制）
 
    Linux / macOS：
    ```bash
@@ -59,10 +62,9 @@ https://raw.githubusercontent.com/Starfie1d1272/mihomo-unified-config/main/AGENT
 
 3. **在仓库外部准备私有配置**
 
-   把 `devices.example.yaml` 复制到仓库外的私有目录（例如 `../private/devices.local.yaml`），填入从机场后台复制的 Clash/Mihomo 订阅链接。
+   将 `devices.example.yaml` 复制到仓库外的私有路径（例如 `../private/devices.local.yaml`），填入你的订阅或节点信息。
 
-   **只有一家机场订阅？** 不需要填满三个示例源，直接让同一个订阅同时承担 `automatic` 和 `manual` 角色，删掉多余示例即可：
-
+   **单订阅示例**：
    ```yaml
    roles:
      automatic: [provider-a]
@@ -70,51 +72,73 @@ https://raw.githubusercontent.com/Starfie1d1272/mihomo-unified-config/main/AGENT
      reserve: []
    ```
 
-   *（说明：承担 `automatic` 角色的订阅会参与后台延迟测速；如果你另有按量计费的固定出口订阅，再单独拆到 `manual`/`reserve` 即可确保零后台探活。）*
+   **本地节点文件示例**（无需订阅链接）：
+   ```yaml
+   providers:
+     provider-a:
+       type: file
+       path: ./providers/existing-nodes.yaml
+   ```
 
-4. **只生成当前设备的配置**
+   *（提示：如果你的订阅不包含日/美/德地区节点，请在私有配置中调整 `region-filters`，确保 AI 组与固定出口组能匹配到可用节点。）*
 
+4. **只生成当前目标设备的配置**
+
+   Linux / macOS：
    ```bash
    .venv/bin/python render.py \
      --devices ../private/devices.local.yaml \
      --target linux
    ```
 
-   支持的目标：`linux`、`macos`、`windows`、`gateway-home`、`gateway-dorm`。POSIX 下会通过 `tempfile.mkstemp` 原子写入并默认保持 `0600` 权限。
+   Windows（PowerShell）：
+   ```powershell
+   .\.venv\Scripts\python.exe render.py `
+     --devices ..\private\devices.local.yaml `
+     --target windows
+   ```
+
+   支持目标：`linux`、`macos`、`windows`、`gateway-home`、`gateway-dorm`。渲染产物通过 `tempfile.mkstemp` 原子写入（POSIX 默认 `0600` 权限）。
 
 5. **按对应平台文档安装、校验并启动服务**
 
-| 平台 | 运行方式 | 部署文档 | 当前状态 |
+| 平台 | 运行方式 | 部署指南 | 验证状态 |
 | --- | --- | --- | --- |
-| Linux | 原生 Mihomo + `systemd` | [`deploy/linux/README.md`](./deploy/linux/README.md) | 已通过 CI 官方内核校验，待实机切换 |
-| macOS | 原生 Mihomo + `launchd`（`dns-mode: native`） | [`deploy/macos/README.md`](./deploy/macos/README.md) | 已通过 CI 官方内核校验，退役 GUI 前请跑完文档内验收清单 |
-| Windows | 原生 Mihomo + WinSW（v2.14.2+） | [`deploy/windows/README.md`](./deploy/windows/README.md) | 已通过 CI 官方内核校验，待实机切换 |
+| Linux | 原生 Mihomo + `systemd` | [`deploy/linux/README.md`](./deploy/linux/README.md) | 配置已通过 CI 校验；待实机验收 |
+| macOS | 原生 Mihomo + `launchd`（`dns-mode: native`） | [`deploy/macos/README.md`](./deploy/macos/README.md) | 配置已通过 CI 校验；请完成文档内 DNS/休眠验收清单 |
+| Windows | 原生 Mihomo + WinSW（v2.14.2+） | [`deploy/windows/README.md`](./deploy/windows/README.md) | 配置已通过 CI 校验；待实机验收 |
 | OpenWrt 路由器 | OpenClash（Smart 内核） | [`deploy/openclash/README.md`](./deploy/openclash/README.md) | 需在路由器上用本地 Smart 内核执行 `clash_meta -t` 验收 |
 
-6. **打开 Zashboard 管理面板（推荐安装为桌面应用）**
+## 管理代理（Zashboard）
 
-   Mihomo 已通过 `external-ui-url` 原生自动拉取并托管 [Zashboard](https://github.com/Zephyruso/zashboard)，无需额外安装任何前端。服务启动后在浏览器访问 [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) 即可查看连接、切换策略组和固定出口节点。
+桌面端启动 Mihomo 后，访问本机管理面板：
 
-   **小技巧**：Zashboard 原生支持 PWA。在 Chrome/Edge 地址栏点击 **“安装应用”**，或在 macOS Safari 点 **“文件 → 添加到程序坞”**，就能把它固定成独立桌面应用窗口，平时体验和原生客户端一样，关掉窗口后零内存占用。
+[`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/)
 
-## 日常更新怎么维护？
+Zashboard 由 Mihomo 通过 `external-ui-url` 自动下载并托管，无需单独安装。你可以在这里切换节点、选择策略组、查看实时连接和更新订阅。
 
-平时更新节点或规则**不需要**重新跑 `render.py`，四类更新各管各的：
+推荐将 Zashboard 添加为桌面网页应用（PWA）方便日常使用：在 Chrome / Edge 中选择 **“安装应用”**，或在 macOS Safari 中选择 **“文件 → 添加到程序坞”**。关闭面板窗口不影响 Mihomo 系统服务继续运行。*（OpenClash 网关请访问路由器上实际配置的 OpenClash 面板地址。）*
+
+## 日常更新与运维 Skill
+
+日常节点和规则更新由 Mihomo 自动完成，只有在修改公共模板或私有设备参数时才需要重新运行 `render.py`：
 
 | 更新对象 | 更新方式 |
 | --- | --- |
-| **机场订阅节点** | Mihomo 通过 HTTP `proxy-providers` 自动拉取（默认每小时）。 |
-| **MRS 规则集** | Mihomo 通过 `rule-providers` 自动更新（默认每 24 小时）。 |
-| **本仓库配置模板** | `git pull` → 重新执行 `render.py --target <device>` → `mihomo -t` 校验 → 覆盖配置并重启服务（**如有其他设备，记得同步重新部署**以保持一致）。 |
-| **Mihomo 内核** | 通过系统包管理器（`pacman` / `brew` 等）或 [GitHub Releases](https://github.com/MetaCubeX/mihomo/releases) 升级。 |
+| **订阅节点** | Mihomo 通过 HTTP `proxy-providers` 自动刷新（默认每小时）。 |
+| **MRS 规则集** | Mihomo 通过 `rule-providers` 自动刷新（默认每 24 小时）。 |
+| **公共模板或私有配置** | `git pull` → 重新执行 `render.py --target <device>` → `mihomo -t` 校验 → 覆盖配置并重载或重启服务（**如有其他受影响设备，请同步重新部署**）。 |
+| **Mihomo 内核** | 系统包管理器（`pacman` / `brew` 等）或 [GitHub Releases](https://github.com/MetaCubeX/mihomo/releases)。 |
+
+如果你希望在日常开发其他项目时也能直接让 Agent 查代理状态、排查下载走代理、检查 AI 出口或更新本机配置，仓库内也提供了一个轻量的纯文档 Agent Skill：[`skills/mihomo/SKILL.md`](./skills/mihomo/SKILL.md)。
 
 ## 设计文档、开发测试与许可
 
-- **完整架构与行为边界**：见 [`POLICY.md`](./POLICY.md)（策略组三层解耦、DNS 分流、条件 UDP 守卫与私有安全边界）。
-- **运行静态契约测试**：
+- **架构与行为契约**：[`POLICY.md`](./POLICY.md)
+- **静态契约测试**：
 
   ```bash
   .venv/bin/python -m unittest discover -s tests -v
   ```
 
-- **开源许可**：[MIT](./LICENSE)（仅覆盖本仓库脚本、模板与文档，不打包分发第三方规则集与内核二进制）。
+- **开源许可**：[MIT](./LICENSE)（仅覆盖本仓库模板、脚本与文档，不打包分发第三方规则集与内核二进制）。
