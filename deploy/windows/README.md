@@ -7,24 +7,23 @@
 - Rendered `dist/windows.yaml` from `render.py --target windows`.
 - Optional for offline cold start: `BundleMRS.7z` from [MetaCubeX/meta-rules-dat releases](https://github.com/MetaCubeX/meta-rules-dat/releases).
 
-## Install / Migrate
+## Install & Validate
 
-1. Create `C:\ProgramData\mihomo\` and restrict its NTFS permissions so only `Administrators` and `SYSTEM` can read/write `config.yaml` (which contains subscription URLs and optional controller secret).
+1. Create `C:\ProgramData\mihomo\` and restrict its NTFS permissions so only `Administrators` and `SYSTEM` can read/write `config.yaml` (which contains subscription URLs and optional controller secret). Back up any existing `config.yaml` first.
 2. Place the following files in `C:\ProgramData\mihomo\` (WinSW bundled mode automatically loads the XML matching the `.exe` basename):
    - `mihomo.exe`
    - `mihomo-winsw.exe` (WinSW x64 binary, renamed)
    - `mihomo-winsw.xml` (copied from `deploy/windows/mihomo-winsw.xml`)
-   - `config.yaml` (rendered `dist/windows.yaml`, renamed)
+   - `config.yaml.new` (rendered `dist/windows.yaml`, staged for validation before replacing `config.yaml`)
    - `BundleMRS.7z` (optional, for offline cold start; subscription providers still need initial fetch capability or an existing cache)
 
-## Validate
+3. In an elevated PowerShell window, validate the candidate config **before** replacing `config.yaml` or starting the service, then move it into place:
 
-In an elevated PowerShell window, validate **before** installing or starting the service:
-
-```powershell
-cd C:\ProgramData\mihomo
-.\mihomo.exe -t -d C:\ProgramData\mihomo -f C:\ProgramData\mihomo\config.yaml
-```
+   ```powershell
+   cd C:\ProgramData\mihomo
+   .\mihomo.exe -t -d C:\ProgramData\mihomo -f C:\ProgramData\mihomo\config.yaml.new
+   Move-Item -Force .\config.yaml.new .\config.yaml
+   ```
 
 ## Start
 

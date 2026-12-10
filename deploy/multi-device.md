@@ -70,7 +70,7 @@ cd ~/GitHub/mihomo-unified-config
 .venv/bin/python render.py --devices ../mihomo-private/devices.local.yaml --target linux
 ```
 
-Validate with `mihomo -t`, copy to your Mihomo HomeDir, and reload or restart the service.
+Validate with `mihomo -t`, copy to your Mihomo HomeDir, and reload or restart the service. Note that Git does not preserve `0600` file permissions—run `chmod 600 devices.local.yaml` after cloning your private repo on a new machine.
 
 ### OpenClash Gateways (Central Render)
 

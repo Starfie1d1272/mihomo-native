@@ -44,6 +44,8 @@ Support all three starting points:
 - **Fresh setup**: ask for the user's Clash/Mihomo subscription URL(s) from their provider dashboard only when none can be discovered locally.
 
 Create or update a private `devices.local.yaml` **outside** this repository based on `devices.example.yaml`:
+- Prefer extracting or transforming sensitive subscription fields via a local script or tool rather than pulling full raw credentials into model context and session logs when practical. Keep private specs, backups, and temporary rendered files restricted (`0600` on POSIX).
+- During migration, preserve existing local proxy listeners (such as `mixed-port: 7890`) and other externally used interfaces via per-device overrides unless they are intentionally retired.
 - A single provider may serve both `automatic` and `manual` roles (`automatic: [provider-a]`, `manual: [provider-a]`, `reserve: []`)—remove unused example providers so Mihomo does not attempt to fetch placeholder URLs.
 - Providers used **only** for `manual` or `reserve` roles must keep `health-check.enable: false`.
 - Never commit subscription URLs, credentials, controller secrets, personal network exceptions, or rendered `dist/*.yaml` into this **public** repository, and never print secrets/tokens in logs or reports. (Personal device specs may live in a user-owned private config repository—see `deploy/multi-device.md`.)
@@ -53,13 +55,15 @@ Create or update a private `devices.local.yaml` **outside** this repository base
 - Install `requirements.txt` in a local `.venv` (avoiding PEP 668 conflicts) unless a compatible PyYAML is already available.
 - Render only the requested target with `render.py --devices <path> --target <target>`.
 - Prepare `BundleMRS.7z` (from `MetaCubeX/meta-rules-dat` releases) in the Mihomo HomeDir or confirm working bootstrap access before stopping an existing proxy.
-- Validate with the installed Mihomo binary against the real HomeDir (`mihomo -t -d <HomeDir> -f <config.yaml>`).
+- Validate the candidate config against the real HomeDir (`mihomo -t -d <HomeDir> -f <candidate.yaml>`). Use normal `sudo` or desktop Polkit prompts when privileged access is needed—never ask for passwordless `sudo`.
+- Avoid running a second Mihomo instance on alternate ports for connectivity tests while an existing TUN is active; alternate ports do not isolate outbound routing or system DNS. Stick to the direct path: render → validate → back up → replace → verify.
 
 ### 4. Deploy safely
 
 Follow `deploy/<platform>/README.md` (`linux`, `macos`, `windows`, or `openclash`):
-- Back up any working config before replacing it.
-- Stop the existing TUN or DNS manager before activating the replacement, while keeping its installation and configuration intact until the new setup has been verified.
+- Back up any working config before replacing it, and prefer atomic replacement after validation.
+- Reuse existing system services (such as distro `systemd` units and drop-ins) when migrating rather than overwriting them; restart an already-running service instead of relying on `enable --now`.
+- Stop any conflicting TUN or DNS manager before activating a different client, while keeping its installation and configuration intact until the new setup has been verified.
 - Establish a rollback path and confirm before switching network-critical services if an active remote session could be interrupted.
 - On OpenClash, preserve existing firewall, Dnsmasq, LAN bypass, and DHCP settings, and inspect OpenClash's generated runtime YAML rather than treating the rendered source as final.
 

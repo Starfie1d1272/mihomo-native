@@ -34,6 +34,10 @@ Query the local Mihomo External Controller (`http://127.0.0.1:9090` by default o
    - `GET /providers/proxies` and `GET /providers/rules` to verify subscriptions and `.mrs` rulesets loaded cleanly.
    - `GET /rules` to inspect active routing rules.
    - `GET /proxies` (fetch the full JSON and look up group names locally to avoid URL-encoding errors on names containing `/`, spaces, CJK, or emoji such as `ChatGPT/Codex`).
+   - **Delay testing scope**:
+     - Global proxy or group: `GET /proxies/<urlencoded-name>/delay?url=...&timeout=5000`
+     - Group batch delay: `GET /group/<urlencoded-name>/delay?url=...&timeout=5000`
+     - Individual node inside a Proxy Provider: `GET /providers/proxies/<provider>/<urlencoded-node>/healthcheck` (provider-backed nodes may return `Resource not found` on `/proxies/<name>/delay`).
    - Switching a `select` group uses `PUT /proxies/<urlencoded-group>` with `{"name": "<node>"}` (`PATCH` returns `405`).
 3. **Egress, DNS & slow-download checks**:
    - Inspect the full connection chain in `GET /connections` (`rule` and `rulePayload` show why it routed there). For ordinary single-hop proxies, `chains[0]` identifies the dialed leaf node and `chains[-1]` is usually the outermost group (the leaf node name does not guarantee a specific public egress IP). Smart's `now` may only report `"Smart - Select"`.
@@ -54,6 +58,7 @@ Query the local Mihomo External Controller (`http://127.0.0.1:9090` by default o
 
 ## Practical Pitfalls
 
+- **Do not treat a second Mihomo instance on alternate ports as isolated**: while an existing TUN or system DNS is active, running a parallel Mihomo instance on different ports does not isolate its outbound routing or DNS. Do not interpret nested-instance failures as production node failures without checking the real path.
 - **Under TUN, distinguish local TCP acceptance from end-to-end connectivity**: a fast TCP connect (`nc`) or ICMP reply (`ping`) alone does not prove upstream reachability, and Fake-IP DNS answers (`dig`) may not be real destination IPs. Correlate end-to-end application or TLS checks (`curl`, `openssl s_client`) with controller delay tests, DNS results, and live connection chains.
 - **Read `testUrl` and matching `extra` history carefully**: historical probe URLs can remain in `extra`. An empty `history` means no recorded samples for the current object (not proof of lifetime failure, and failed tests may still record `0` delay); check timestamps, `alive` state, and measured delays together.
 - **Sample thoughtfully and respect metered providers**: avoid blaming a line or local config from a single timeout, do not run indiscriminate active delay tests across pay-as-you-go manual-only providers, and remember `curl` hitting a Cloudflare JS challenge (HTTP 403) does not necessarily mean browser access is broken—though not every 403 is a Cloudflare challenge.

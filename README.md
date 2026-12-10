@@ -109,7 +109,7 @@ Three starting points are supported:
 
 | Platform | Runtime | Deployment Guide | Verification Status |
 | --- | --- | --- | --- |
-| Linux | Native Mihomo + `systemd` | [`deploy/linux/README.md`](./deploy/linux/README.md) | Config validated in CI; live device testing pending |
+| Linux | Native Mihomo + `systemd` | [`deploy/linux/README.md`](./deploy/linux/README.md) | Verified on CachyOS (existing systemd migration, MIPS TUN, 3 providers, 20 `.mrs` rulesets, fixed-egress ports, DNS, LAN/VPN, Zashboard); Steam/CUDA throughput, reboot, and IPv6 pending |
 | macOS | Native Mihomo + `launchd` (`dns-mode: native`) | [`deploy/macos/README.md`](./deploy/macos/README.md) | Config validated in CI; complete DNS/sleep checklist on device |
 | Windows | Native Mihomo + WinSW (v2.14.2+) | [`deploy/windows/README.md`](./deploy/windows/README.md) | Config validated in CI; live device testing pending |
 | OpenWrt Router | OpenClash (Smart core) | [`deploy/openclash/README.md`](./deploy/openclash/README.md) | Validate on router with installed Smart binary (`clash_meta -t`) |
@@ -126,9 +126,9 @@ For quick daily access, install it as a desktop web app (PWA): use Chrome/Edge *
 
 ## Manage Your Proxy with an Agent
 
-In addition to Zashboard, you can use Codex, Claude Code, Cursor, Gemini CLI, or other coding agents to inspect and maintain your proxy setup from any workspace.
+In addition to Zashboard, you can use Codex, Claude Code, Cursor, Gemini CLI, DSH, Hermes, or other coding agents to inspect and maintain your proxy setup from any workspace.
 
-The included Mihomo Skill (`skills/mihomo/SKILL.md`) covers service health, DNS and routing diagnostics, egress selection, hung long-connection recovery, and configuration updates.
+The included Mihomo Skill (`skills/mihomo/SKILL.md`) covers service health, DNS and routing diagnostics, egress selection, hung long-connection recovery, and configuration updates (user-scope installation, discovery, and loading verified on DSH).
 
 Install it at user scope so it is available across all your projects:
 
@@ -143,7 +143,7 @@ Then ask your agent naturally:
 - Diagnose my DNS and routing configuration.
 - Update my local `mihomo-unified-config` setup.
 
-If you deploy with an agent, you can also ask it to install the skill during setup (without requiring Node.js if your agent has its own skill directory). The skill requires no background service and is not a Mihomo runtime dependency.
+If you deploy with an agent, you can also ask it to install the skill during setup (without requiring Node.js if your agent has its own skill directory). The skill requires no background service and is not a Mihomo runtime dependency. When sharing exported deployment logs, redact subscription URLs, proxy credentials, and controller secrets.
 
 ## Managing Multiple Devices
 

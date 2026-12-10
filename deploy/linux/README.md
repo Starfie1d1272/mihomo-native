@@ -2,36 +2,47 @@
 
 ## Requirements
 
-- Official [Mihomo](https://github.com/MetaCubeX/mihomo/releases) binary (`>= v1.19.33`) installed at `/usr/bin/mihomo` (for example via your distro package manager or GitHub Releases). If installed elsewhere (such as `/usr/local/bin/mihomo`), update `ExecStart` in `deploy/linux/mihomo.service` to match.
+- Official [Mihomo](https://github.com/MetaCubeX/mihomo/releases) binary (`>= v1.19.33`). Distro packages (e.g., Arch/CachyOS) typically install to `/usr/bin/mihomo` with a unit at `/usr/lib/systemd/system/mihomo.service`; manual installs often use `/usr/local/bin/mihomo`.
 - Rendered `dist/linux.yaml` from `render.py --target linux`.
 - Optional for offline cold start: `BundleMRS.7z` from [MetaCubeX/meta-rules-dat releases](https://github.com/MetaCubeX/meta-rules-dat/releases).
+- Normal administrator authentication (`sudo` or your desktop's Polkit prompt) for writing `/etc/mihomo` and managing `systemd`.
 
-## Install / Migrate
+## Path A: Migrating an Existing Mihomo systemd Service
 
-1. Create `/etc/mihomo` and copy your rendered config with `0600` permissions (back up any existing `/etc/mihomo/config.yaml` first):
+1. Inspect the active unit (`systemctl cat mihomo`) to confirm the actual binary path (`ExecStart`), HomeDir (`-d`), and any existing drop-in overrides. Keep the distro unit and drop-ins intact.
+2. Back up the current live config, validate the **candidate** file against the real HomeDir **before** replacing it, then install atomically with `0600` permissions:
+
+   ```bash
+   sudo cp -a /etc/mihomo/config.yaml /etc/mihomo/config.yaml.bak
+   sudo install -m 600 dist/linux.yaml /etc/mihomo/config.yaml.new
+   sudo /usr/bin/mihomo -t -d /etc/mihomo -f /etc/mihomo/config.yaml.new
+   sudo mv -f /etc/mihomo/config.yaml.new /etc/mihomo/config.yaml
+   ```
+
+3. Restart the running service (`enable --now` does not reload an active service):
+
+   ```bash
+   sudo systemctl restart mihomo
+   ```
+
+## Path B: Fresh Install
+
+1. Create `/etc/mihomo`, place `BundleMRS.7z` inside it if needed for offline cold start, and copy your candidate config:
 
    ```bash
    sudo install -d -m 755 /etc/mihomo
-   sudo install -m 600 dist/linux.yaml /etc/mihomo/config.yaml
+   sudo install -m 600 dist/linux.yaml /etc/mihomo/config.yaml.new
+   sudo /usr/bin/mihomo -t -d /etc/mihomo -f /etc/mihomo/config.yaml.new
+   sudo mv -f /etc/mihomo/config.yaml.new /etc/mihomo/config.yaml
    ```
 
-2. For offline cold start, place `BundleMRS.7z` inside `/etc/mihomo` (the `-d` HomeDir). Subscription providers still need initial fetch capability or an existing cache.
+2. If your binary is not at `/usr/bin/mihomo`, update `ExecStart` in `deploy/linux/mihomo.service`, then install and start the unit:
 
-## Validate
-
-Always validate against the real HomeDir **before** starting or reloading:
-
-```bash
-sudo /usr/bin/mihomo -t -d /etc/mihomo -f /etc/mihomo/config.yaml
-```
-
-## Start
-
-```bash
-sudo install -m 644 deploy/linux/mihomo.service /etc/systemd/system/mihomo.service
-sudo systemctl daemon-reload
-sudo systemctl enable --now mihomo
-```
+   ```bash
+   sudo install -m 644 deploy/linux/mihomo.service /etc/systemd/system/mihomo.service
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now mihomo
+   ```
 
 ## Verify
 
@@ -42,12 +53,12 @@ sudo systemctl enable --now mihomo
    sudo journalctl -u mihomo -n 50 --no-pager
    ```
 
-2. Open Zashboard at [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) and verify all 8 visible groups, loaded providers, DNS resolution, domestic direct routing, and AI egress.
+2. Open Zashboard at [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) and verify all 8 visible groups, loaded providers, DNS resolution, domestic direct routing, and AI egress. If startup or key checks fail, restore `/etc/mihomo/config.yaml.bak` and restart.
 
 ## Update
 
-- **Config template updates**: pull the repo, re-run `render.py --target linux`, copy to `/etc/mihomo/config.yaml`, run `mihomo -t`, then restart (`sudo systemctl restart mihomo`).
-- **Mihomo binary updates**: upgrade via your package manager or replace `/usr/bin/mihomo`, then `sudo systemctl restart mihomo`.
+- **Config template or private settings**: pull updates (`git pull --ff-only`), re-run `render.py --target linux`, validate `config.yaml.new` with `mihomo -t -d /etc/mihomo`, replace `config.yaml`, then `sudo systemctl restart mihomo`.
+- **Mihomo binary**: upgrade via your package manager or replace the binary, then `sudo systemctl restart mihomo`.
 
 ## Stop / Restart
 
@@ -58,10 +69,11 @@ sudo systemctl stop mihomo
 
 ## Uninstall / Rollback
 
-```bash
-sudo systemctl disable --now mihomo
-sudo rm -f /etc/systemd/system/mihomo.service
-sudo systemctl daemon-reload
-```
+- **Migrated service**: restore `/etc/mihomo/config.yaml.bak` to `/etc/mihomo/config.yaml` and run `sudo systemctl restart mihomo`.
+- **Fresh install**:
 
-Restore your previous proxy client or backed-up config as needed.
+  ```bash
+  sudo systemctl disable --now mihomo
+  sudo rm -f /etc/systemd/system/mihomo.service
+  sudo systemctl daemon-reload
+  ```

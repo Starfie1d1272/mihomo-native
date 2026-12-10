@@ -6,24 +6,17 @@
 - Rendered `dist/macos.yaml` from `render.py --target macos`.
 - Optional for offline cold start: `BundleMRS.7z` from [MetaCubeX/meta-rules-dat releases](https://github.com/MetaCubeX/meta-rules-dat/releases).
 
-## Install / Migrate
+## Install & Validate
 
-1. Create `/Library/Application Support/mihomo` and copy your rendered config with `0600` permissions (back up any existing config first):
+1. Create `/Library/Application Support/mihomo` (and place `BundleMRS.7z` inside if needed for offline cold start). If migrating an existing config, back it up first.
+2. Copy your candidate config as `config.yaml.new` with `0600` permissions, validate it against the real HomeDir **before** replacing the live config, then move it into place:
 
    ```bash
    sudo install -d -m 755 "/Library/Application Support/mihomo"
-   sudo install -m 600 dist/macos.yaml "/Library/Application Support/mihomo/config.yaml"
+   sudo install -m 600 dist/macos.yaml "/Library/Application Support/mihomo/config.yaml.new"
+   sudo /usr/local/bin/mihomo -t -d "/Library/Application Support/mihomo" -f "/Library/Application Support/mihomo/config.yaml.new"
+   sudo mv -f "/Library/Application Support/mihomo/config.yaml.new" "/Library/Application Support/mihomo/config.yaml"
    ```
-
-2. For offline cold start, place `BundleMRS.7z` inside `/Library/Application Support/mihomo` (the `-d` HomeDir). Subscription providers still need initial fetch capability or an existing cache.
-
-## Validate
-
-Always validate against the real HomeDir **before** loading the LaunchDaemon:
-
-```bash
-sudo /usr/local/bin/mihomo -t -d "/Library/Application Support/mihomo" -f "/Library/Application Support/mihomo/config.yaml"
-```
 
 ## Start
 
