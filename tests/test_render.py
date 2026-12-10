@@ -223,6 +223,22 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             render.validate_spec(conflict_profile_opt)
 
+    def test_validate_spec_rejects_pool_bypass_and_null_overrides(self) -> None:
+        for bad_override in (
+            None,
+            {"type": None},
+            {"include-all": True},
+            {"include-all-providers": True},
+            {"include-all-proxies": True},
+            {"proxies": ["DIRECT"]},
+        ):
+            with self.subTest(region_group_defaults=bad_override):
+                bad = copy.deepcopy(self.spec)
+                bad["devices"]["linux"]["core"] = "smart"
+                bad["devices"]["linux"]["region-group-defaults"] = bad_override
+                with self.assertRaises(ValueError):
+                    render.validate_spec(bad)
+
     def test_standard_vs_smart_keeps_non_region_config_identical(self) -> None:
         region_names = {"全网优选", "香港优选", "日本优选", "新加坡优选", "美国优选"}
         for target in ("linux", "gateway-home"):

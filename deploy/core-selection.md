@@ -9,17 +9,13 @@
 | **Upstream** | [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases) (stable releases) | [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (rolling Alpha-Smart) |
 | **Default on** | Desktop (`linux`, `macos`, `windows`) | OpenClash gateways (`gateway-home`, `gateway-dorm`) |
 | **Region selection** | `url-test` (active latency probe with `tolerance: 50`) | `smart` (live connection success, latency, throughput, target/ASN affinity, failure penalty) |
-| **Node weighting** | Standard provider/group filtering | Optional `policy-priority` (e.g. `"IEPL:1.15"`) |
-| **Maintenance** | Distro package managers (`pacman`, `brew`) or official releases | Upstream Alpha packages/binaries (track rolling builds separately from official releases) |
-| **Extra runtime state** | `cache.db` (selected nodes & Fake-IP) | Shared `cache.db` (`smart_stats` bucket) + auto-downloaded `<HomeDir>/ASN.mmdb` when `prefer-asn: true` |
-
-**How to choose:**
-- Choose **Standard (`core: standard`)** if you want official stable releases, package-manager auto-updates, and simple, predictable latency-based selection.
-- Choose **Smart (`core: smart`)** if you have multiple providers or nodes where probe latency does not match real-world throughput (e.g. GitHub Releases, package registries, streaming), or want `policy-priority` weighting without maintaining separate groups.
+| **Best for** | Simple, predictable latency selection & package-manager updates | Multi-provider/multi-node setups where probe latency diverges from real throughput, or `policy-priority` weighting |
+| **Maintenance** | Distro package managers (`pacman`, `brew`) or official releases | Upstream Alpha packages/binaries (tracked separately from official releases) |
+| **Extra runtime state** | `cache.db` (selected nodes & Fake-IP) | Shared `cache.db` (Smart stats) + auto-downloaded `<HomeDir>/ASN.mmdb` when `prefer-asn: true` |
 
 ## Configuring `core` in `devices.local.yaml`
 
-Set `core` per device in your private `devices.local.yaml` (omitting `core` keeps the defaults: `standard` on clients, `smart` on gateways):
+Set `core` per device in your private `devices.local.yaml` (omitting `core` keeps defaults: `standard` on clients, `smart` on gateways). Switching `core: smart` changes **only** the 5 hidden region groups (`全网优选`, `香港优选`, `日本优选`, `新加坡优选`, `美国优选`) to `type: smart` with `prefer-asn: true`, `uselightgbm: false`, `collectdata: false`, `lazy: true`, `empty-fallback: REJECT`, and top-level `lgbm-auto-update: false`—all visible business groups, `Claude` manual isolation, AI fallback probes, fixed-egress listeners, `manual`/`reserve` zero health-check boundaries, `.mrs` rulesets, and DNS/TUN settings stay unchanged:
 
 ```yaml
 devices:
@@ -30,11 +26,6 @@ devices:
     # region-group-defaults:
     #   policy-priority: "IEPL:1.15"
 ```
-
-### What `core: smart` Changes (and What Stays Unchanged)
-
-- **Changed**: The 5 hidden region groups (`全网优选`, `香港优选`, `日本优选`, `新加坡优选`, `美国优选`) switch to `type: smart` with `prefer-asn: true`, `uselightgbm: false`, `collectdata: false`, `lazy: true`, and `empty-fallback: REJECT`, and top-level `lgbm-auto-update: false` is set.
-- **Unchanged**: All 8 client (or 5 gateway) visible business groups, `Claude` manual-only isolation, `ChatGPT自动` / `Google自动` business fallback probes, fixed-country listeners, `manual`/`reserve` zero health-check boundaries, `.mrs` rulesets, and DNS/TUN settings.
 
 ### Important Smart Parameter & Behavior Boundaries
 

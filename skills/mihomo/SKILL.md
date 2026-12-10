@@ -19,7 +19,6 @@ Locate the user's local checkout of `mihomo-unified-config` and private `devices
 
 - Inspect live runtime state (service, Controller, connections)—not only source YAML (OpenClash may override runtime config/Smart settings).
 - Distinguish `now`, live connection chains, and public egress; they are not interchangeable.
-- Check `GET /version` and binary install channel before upgrading or changing `core`—never silently overwrite Smart with official `release`.
 - Execute explicit local requests directly; confirm before interrupting an active SSH/RDP session or affecting other devices. Keep secrets/tokens out of logs and reports, and verify after changes.
 
 ## Controller API & Diagnostic Workflows
@@ -34,11 +33,14 @@ Query the local Mihomo External Controller (`http://127.0.0.1:9090` by default o
    - `GET /rules` to inspect active routing rules.
    - `GET /proxies` (fetch the full JSON and look up group names locally to avoid URL-encoding errors on names containing `/`, spaces, CJK, or emoji such as `ChatGPT/Codex`).
    - **Smart inspection & control** (Smart core): `GET /group/weights` & `GET /group/<encoded-name>/weights` (empty weights mean traffic has not accumulated or ranking cache is not ready—not proof of node failure); `DELETE /proxies/<encoded-name>` unpins an auto group; `POST /cache/smart/flush` (or `/<config>`) clears Smart cache.
-   - **Delay testing** (URL-encode all path segments, pass `url` + `timeout`): `/proxies/<name>/delay`, `/group/<name>/delay` (**not read-only**: clears manual pins on Smart/URL-Test auto groups before probing), or `/providers/proxies/<provider>/<node>/healthcheck` (provider nodes may return `Resource not found` on `/proxies/<name>/delay`).
+   - **Delay tests** (`GET`; URL-encode path segments; pass `?url=<test-url>&timeout=5000`, timeout in ms):
+     - Global proxy/group: `/proxies/<encoded-name>/delay`
+     - Provider node: `/providers/proxies/<encoded-provider>/<encoded-node>/healthcheck` (provider nodes may return `Resource not found` on `/proxies/<name>/delay`)
+     - Group batch: `/group/<encoded-name>/delay` (**not read-only**: clears manual pins on Smart/URL-Test auto groups before probing)
    - Switch `select` / `smart` groups via `PUT /proxies/<urlencoded-group>` with `{"name": "<node>"}` (`PATCH` returns `405`).
 3. **Egress, DNS & slow downloads**:
    - Check `GET /connections` (`rule`, `rulePayload`; for single-hop proxies `chains[0]` is the dialed leaf node and `chains[-1]` is the outermost group—leaf name alone does not guarantee public IP). In auto mode, Smart's `now` reports `"Smart - Select"` (shows node name only when pinned).
-   - Pair `GET /dns/query?name=<domain>&type=A` with `GET /connections`.
+   - Pair `GET /dns/query?name=<domain>&type=A` with live `GET /connections`; a diagnostic DNS result may differ from the application's actual destination.
 4. **Hung long connections (WS / SSE / gRPC)**:
    - Verify whether *new* connections succeed; if only an old stream is stuck, close only its ID via `DELETE /connections/<id>` rather than restarting the core. On Smart, use `DELETE /connections/smart/<id>` only when intentionally penalizing/marking the current node as blocked.
 5. **Updating config & core**:
@@ -48,7 +50,7 @@ Query the local Mihomo External Controller (`http://127.0.0.1:9090` by default o
 ## Multi-Device Configuration
 
 - Reuse the existing private config repo/directory and public checkout; pull with `git pull --ff-only`. Distinguish temporary switches (`PUT /proxies/...`) from persistent `devices.local.yaml` edits.
-- `profile.store-selected: true` restores cached selections on reload (overriding updated `default-selected`), and Smart stores `smart_stats` inside `cache.db` keyed by config filename + group + target + node. Keep deployed filenames stable (`config.yaml`), apply immediate switches via `PUT /proxies/...`, and **never delete or sync `cache.db` across devices**.
+- `profile.store-selected: true` restores cached selections on reload (overriding updated `default-selected`), and Smart history inside `cache.db` is tied to device, config filename, and node names. Keep deployed filenames stable (`config.yaml`), apply immediate switches via `PUT /proxies/...`, and **never delete or sync `cache.db` across devices**.
 - Render and apply only affected targets (render OpenClash configs on the main machine and upload). Report updated devices, commit SHAs, and remaining affected devices.
 
 ## Practical Pitfalls

@@ -60,7 +60,7 @@ roles:
   # Manual-only providers must keep `health-check.enable: false`.
   manual:
     - provider-b
-  # Optional backup pool exposed only in manual/fixed-egress selectors (never auto-probed).
+  # Optional backup pool exposed in manual/fixed-egress selectors; reserve-only providers are never auto-probed.
   reserve:
     - provider-c
 

@@ -54,6 +54,12 @@ SMART_ONLY_TOP_LEVEL_KEYS = (
     "lgbm-update-interval",
     "lgbm-url",
 )
+DISALLOWED_REGION_OVERRIDE_KEYS = (
+    "include-all",
+    "include-all-providers",
+    "include-all-proxies",
+    "proxies",
+)
 SMART_REGION_OVERLAY: dict[str, Any] = {
     "type": "smart",
     "prefer-asn": True,
@@ -125,15 +131,20 @@ def validate_spec(spec: dict[str, Any]) -> None:
         core = resolve_core(kind, dev_cfg)
         expected_type = "smart" if core == "smart" else "url-test"
 
-        rg_override = dev_cfg.get("region-group-defaults")
-        if rg_override is not None:
+        if "region-group-defaults" in dev_cfg:
+            rg_override = dev_cfg["region-group-defaults"]
             if not isinstance(rg_override, dict):
                 raise ValueError(f"Device '{dev_name}' region-group-defaults must be a YAML mapping")
-            explicit_type = rg_override.get("type")
-            if explicit_type is not None and explicit_type != expected_type:
+            if "type" in rg_override and rg_override["type"] != expected_type:
                 raise ValueError(
-                    f"Device '{dev_name}' sets region-group-defaults.type='{explicit_type}', "
+                    f"Device '{dev_name}' sets region-group-defaults.type={rg_override['type']!r}, "
                     f"which conflicts with core='{core}' (expected '{expected_type}')"
+                )
+            disallowed = [k for k in DISALLOWED_REGION_OVERRIDE_KEYS if k in rg_override]
+            if disallowed:
+                raise ValueError(
+                    f"Device '{dev_name}' region-group-defaults cannot set automatic-pool bypass "
+                    f"keys: {', '.join(disallowed)}"
                 )
             if core == "standard":
                 bad_group_keys = [k for k in SMART_ONLY_GROUP_KEYS if k in rg_override]

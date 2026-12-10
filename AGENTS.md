@@ -27,10 +27,7 @@ Read the relevant files before making changes. Reuse `deploy/<platform>/README.m
 
 First locate an existing local checkout of `mihomo-unified-config`; if none exists, clone `https://github.com/Starfie1d1272/mihomo-unified-config.git` to a sensible workspace directory.
 
-Before running preflight checks, recommending options, or verifying live operation, **read these three in-repo files into context** (for deployment and updates, the in-repo `skills/mihomo/SKILL.md` takes precedence over any older globally installed copy):
-- `skills/mihomo/SKILL.md` (Controller APIs, diagnostics, and TUN/Smart pitfalls).
-- `deploy/core-selection.md` (Standard vs. Smart trade-offs, install sources, and upgrade boundaries).
-- `devices.example.yaml` (annotated configuration schema and provider-role contracts).
+For **first-time deployment or migration**, read `skills/mihomo/SKILL.md`, `deploy/core-selection.md`, and `devices.example.yaml` into context before preflight and recommendations (for repo tasks, the in-repo `SKILL.md` takes precedence over any older global copy). For **routine updates or diagnostics**, load only the task-relevant files (typically `skills/mihomo/SKILL.md` plus the private spec or target platform guide).
 
 Also check whether the user already has a private `devices.local.yaml` or private config repo (e.g. `../mihomo-private`) so shared subscriptions and roles can be reused instead of recreated.
 
@@ -82,9 +79,9 @@ Create or update `devices.local.yaml` **outside** this public repo based on `dev
 ### 5. Deploy safely
 
 Follow `deploy/<platform>/README.md` (`linux`, `macos`, `windows`, or `openclash`) and `deploy/core-selection.md`:
-- Back up all aligned rollback pieces before replacing: live `config.yaml`, plus binary and service definition (`systemd` drop-in, `launchd` plist, or WinSW XML) when switching cores.
+- Keep binary, config, and service definition aligned: back up all three before switching cores, validate the candidate with the target binary, and follow the platform guide's install/isolation steps (preventing package managers from overwriting Smart).
 - Keep the deployed filename stable (`config.yaml`) so `cache.db` selections and Smart statistics persist across updates.
-- Reuse existing system services when migrating; on distros with package-managed Mihomo, isolate Smart via `/usr/local/bin/mihomo-smart` + `systemd` drop-in (or hold the package) so updates do not overwrite Smart. Restart active services rather than relying on `enable --now`.
+- Reuse existing system services when migrating; restart active services rather than relying on `enable --now`.
 - Stop conflicting TUN/DNS managers before activating Mihomo, keeping them installed until live verification passes. Confirm before interrupting an active remote session.
 - On OpenClash, preserve firewall/Dnsmasq/LAN bypass/DHCP settings and inspect OpenClash's generated runtime YAML.
 

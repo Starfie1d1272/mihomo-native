@@ -171,7 +171,7 @@ Routine node and ruleset updates happen automatically inside Mihomo—you only r
 | --- | --- |
 | **Subscriptions (nodes)** | Automatically refreshed by Mihomo's HTTP `proxy-providers` (default 1h). |
 | **MRS Rulesets** | Automatically refreshed by Mihomo's `rule-providers` (default 24h). |
-| **Shared template or private config** | Pull updates from the relevant public or private repository (`git pull --ff-only`), re-run `render.py --target <device>`, run `mihomo -t`, apply config, and reload or restart the service (**repeat on other affected devices**). |
+| **Shared template or private config** | Pull updates from the relevant public or private repository (`git pull --ff-only`), re-run `render.py --devices <private-spec> --target <device>`, run `<target-mihomo> -t`, apply config, and reload or restart the service (**repeat on other affected devices**). |
 | **Mihomo binary** | System package manager (`pacman`, `brew`, etc.) or [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases) for Standard; [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) for Smart (see [`deploy/core-selection.md`](./deploy/core-selection.md)). |
 | **Agent Skill** | `npx skills update mihomo -g` (or re-copy `skills/mihomo/SKILL.md` to your user skills directory). |
 

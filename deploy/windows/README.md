@@ -5,7 +5,7 @@
 - **Standard core (default)**: Official [Mihomo](https://github.com/MetaCubeX/mihomo/releases) Windows binary (`>= v1.19.33`, matching x64 or ARM64).
 - **Smart core (optional, `core: smart`)**: [vernesong/mihomo `Prerelease-Alpha`](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (`windows-amd64.zip` or `windows-arm64.zip`). See [`../core-selection.md`](../core-selection.md).
 - Stable [WinSW](https://github.com/winsw/winsw/releases) binary (recommended: latest stable **v2.14.2** x64; no v3 prerelease features are required).
-- Rendered `dist/windows.yaml` from `render.py --target windows`.
+- Rendered `dist/windows.yaml` from `render.py --devices <private-spec> --target windows`.
 - Optional for offline cold start: `BundleMRS.7z` from [MetaCubeX/meta-rules-dat releases](https://github.com/MetaCubeX/meta-rules-dat/releases).
 
 ## Install & Validate
@@ -43,8 +43,8 @@
 
 ## Update
 
-- **Config template or private settings**: pull updates (`git pull --ff-only`), re-run `render.py --target windows`, follow the candidate validation and replacement steps above, then run `.\mihomo-winsw.exe restart`.
-- **Mihomo binary updates**: run `.\mihomo-winsw.exe stop`, replace `mihomo.exe` from your chosen core's release channel (Standard vs. Smart), then `.\mihomo-winsw.exe start`.
+- **Config template or private settings**: pull updates (`git pull --ff-only`), re-run `render.py --devices <private-spec> --target windows`, follow the candidate validation and replacement steps above, then run `.\mihomo-winsw.exe restart`.
+- **Mihomo binary or core switch**: back up `config.yaml`, `mihomo.exe`, and `mihomo-winsw.xml`, stage the new binary (e.g. `mihomo.exe.new`) and validate `config.yaml.new` with it first, then run `.\mihomo-winsw.exe stop`, replace `mihomo.exe` and `config.yaml`, and run `.\mihomo-winsw.exe start`.
 
 ## Stop / Restart
 

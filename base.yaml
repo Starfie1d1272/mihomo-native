@@ -12,8 +12,8 @@ profile:
   store-fake-ip: true
 
 # Shared region-group probe baseline for all targets (consumed by render.py).
-# `lazy: true` probes only when a group has active traffic; `tolerance: 50` reduces
-# latency churn in url-test and preserves existing ordering within 50ms in Smart.
+# `lazy: true` skips periodic checks for providers not recently used (initial checks may still run);
+# `tolerance: 50` reduces latency churn in url-test and preserves existing ordering within 50ms in Smart.
 region-group-defaults:
   url: https://www.cloudflare.com/robots.txt
   tolerance: 50

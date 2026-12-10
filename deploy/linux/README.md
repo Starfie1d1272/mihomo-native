@@ -4,22 +4,21 @@
 
 - **Standard core (default)**: Official [Mihomo](https://github.com/MetaCubeX/mihomo/releases) binary (`>= v1.19.33`). Distro packages (e.g., Arch/CachyOS) typically install to `/usr/bin/mihomo` with a unit at `/usr/lib/systemd/system/mihomo.service`; manual installs often use `/usr/local/bin/mihomo`.
 - **Smart core (optional, `core: smart`)**: [vernesong/mihomo `Prerelease-Alpha`](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (`.gz`, `.deb`, `.rpm`, or Arch `.pkg.tar.zst` matching your architecture). To keep distro updates from overwriting Smart—and simplify rollback—install to `/usr/local/bin/mihomo-smart` and point a `systemd` drop-in (`systemctl edit mihomo`) at it, or hold the distro `mihomo` package. See [`../core-selection.md`](../core-selection.md).
-- Rendered `dist/linux.yaml` from `render.py --target linux`.
+- Rendered `dist/linux.yaml` from `render.py --devices <private-spec> --target linux`.
 - Optional for offline cold start: `BundleMRS.7z` from [MetaCubeX/meta-rules-dat releases](https://github.com/MetaCubeX/meta-rules-dat/releases).
 - Normal administrator authentication (`sudo` or your desktop's Polkit prompt) for writing `/etc/mihomo` and managing `systemd`.
 
 ## Path A: Migrating an Existing Mihomo systemd Service
 
 1. Inspect the active unit (`systemctl cat mihomo`) to confirm the actual binary path (`ExecStart`), HomeDir (`-d`), and any existing drop-in overrides. Keep the distro unit intact.
-   - If switching to **Smart** via an isolated binary (`/usr/local/bin/mihomo-smart`), add a `systemd` drop-in (`sudo systemctl edit mihomo`) while preserving any existing flags from the distro unit:
+2. Back up the live config—and any existing drop-in/binary when switching cores—**before** modifying service definitions or configs. Validate the **candidate** file with the **target** binary (`MIHOMO_BIN=/usr/bin/mihomo` for Standard or `/usr/local/bin/mihomo-smart` for Smart), then install atomically with `0600` permissions:
+   - If switching to **Smart** via `/usr/local/bin/mihomo-smart`, add a `systemd` drop-in (`sudo systemctl edit mihomo`) after validation while preserving existing distro unit flags:
 
      ```ini
      [Service]
      ExecStart=
      ExecStart=/usr/local/bin/mihomo-smart -d /etc/mihomo
      ```
-
-2. Back up the current live config (and binary/drop-in when switching cores), validate the **candidate** file with the **target** binary (`MIHOMO_BIN=/usr/bin/mihomo` for Standard or `/usr/local/bin/mihomo-smart` for Smart) **before** replacing it, then install atomically with `0600` permissions:
 
    ```bash
    MIHOMO_BIN=/usr/bin/mihomo  # or /usr/local/bin/mihomo-smart for core: smart
@@ -65,11 +64,11 @@
    sudo journalctl -u mihomo -n 50 --no-pager
    ```
 
-2. Open Zashboard at [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) and verify all 8 visible groups, loaded providers, DNS resolution, domestic direct routing, and AI egress. If startup or key checks fail, restore `/etc/mihomo/config.yaml.bak` and restart.
+2. Open Zashboard at [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) and verify all 8 visible groups, loaded providers, DNS resolution, domestic direct routing, and AI egress. If startup or key checks fail, follow `Uninstall / Rollback` below.
 
 ## Update
 
-- **Config template or private settings**: pull updates (`git pull --ff-only`), re-run `render.py --target linux`, follow the candidate validation and replacement steps in Path A above, then run `sudo systemctl restart mihomo`.
+- **Config template or private settings**: pull updates (`git pull --ff-only`), re-run `render.py --devices <private-spec> --target linux`, follow the candidate validation and replacement steps in Path A above, then run `sudo systemctl restart mihomo`.
 - **Mihomo binary**: upgrade via your chosen core's channel (package manager or official releases for Standard; `Prerelease-Alpha` for Smart—do not overwrite a Smart setup with an official `release` package), then `sudo systemctl restart mihomo`.
 
 ## Stop / Restart
