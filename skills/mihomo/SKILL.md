@@ -17,7 +17,8 @@ When updating configurations, locate the user's existing local checkout of `miho
 
 ## Operating Principles
 
-- Inspect the current service, configuration, and live connections before making changes.
+- Inspect effective runtime configuration, controller state, and live connections before making changes—not only the source YAML (OpenClash in particular may modify config during startup).
+- Distinguish configured group selection (`now`), actual connection chains, and observed public egress; they are related but not interchangeable.
 - Carry out explicitly requested changes directly (such as switching a group's node or reloading config). Confirm first if an operation could interrupt an active remote session or affect other devices.
 - Keep subscription URLs, tokens, and controller secrets out of logs and reports.
 - Verify the result after applying changes.
@@ -35,21 +36,20 @@ Query the local Mihomo External Controller (`http://127.0.0.1:9090` by default o
    - `GET /proxies` (fetch the full JSON and look up group names locally to avoid URL-encoding errors on names containing `/`, spaces, CJK, or emoji such as `ChatGPT/Codex`).
    - Switching a `select` group uses `PUT /proxies/<urlencoded-group>` with `{"name": "<node>"}` (`PATCH` returns `405`).
 3. **Egress, DNS & slow-download checks**:
-   - `GET /connections` shows real-time traffic: `chains[-1]` is the matched group, `chains[0]` is the actual dialed leaf node (essential on OpenClash Smart groups where `now` only reports `"Smart - Select"`), and `rule`/`rulePayload` show why it routed there.
+   - Inspect the full connection chain in `GET /connections` (`rule` and `rulePayload` show why it routed there). For ordinary single-hop proxies, `chains[0]` identifies the dialed leaf node and `chains[-1]` is usually the outermost group (the leaf node name does not guarantee a specific public egress IP). Smart's `now` may only report `"Smart - Select"`.
    - Pair `GET /dns/query?name=<domain>&type=A` with `GET /connections`—a single DNS query does not always match the final IP used by an application.
 4. **Hung long connections (WebSocket / SSE / gRPC stalls)**:
-   - Group failovers only affect *new* connections; existing streams stay on the old node and can hang silently if the path drops packets without RST.
-   - Locate the stale connection in `GET /connections` and close only that entry with `DELETE /connections/<id>` rather than dropping all connections.
+   - When an existing stream hangs after a node issue or switch, first check whether *new* connections also fail; if new connections succeed and only an older stream is stuck, locate that entry in `GET /connections` and close only its ID via `DELETE /connections/<id>` instead of dropping all connections or restarting the core.
 5. **Updating local configuration**:
    - In the local `mihomo-unified-config` checkout, pull updates if needed, re-render only the local target (`render.py --devices <private-spec> --target <device>`), validate with `mihomo -t -d <HomeDir> -f <config.yaml>`, apply, and reload or restart the service.
    - When shared configuration or rendering logic changed, remind the user to regenerate and apply the configuration on other affected devices.
 
 ## Practical Pitfalls
 
-- **Do not trust `ping` / `nc` / `openssl s_client` to real IPs while TUN is active**: `auto-route` intercepts traffic (`0–1 ms` TCP connect only proves TUN accepted the packet) and Fake-IP intercepts `dig`. Rely on Mihomo's delay API (`GET /proxies/<name>/delay?url=...&timeout=5000`), `GET /connections`, and `GET /dns/query`.
-- **Check `testUrl` / `history`, not stale `extra` keys**: `GET /proxies` accumulates old probe URLs in `extra`; empty `history` means health checks have never succeeded.
-- **Avoid single-sample blame**: distinguish provider/line flaps from local issues across multiple samples, and remember `curl` hitting HTTP 403 Cloudflare JS challenges does not mean browser access is broken.
-- **Bound streaming endpoints**: endpoints like `GET /traffic` stream indefinitely—always pass a curl timeout (`-m`) if querying them.
+- **Under TUN, distinguish local TCP acceptance from end-to-end connectivity**: a fast TCP connect (`nc`) or ICMP reply (`ping`) alone does not prove upstream reachability, and Fake-IP DNS answers (`dig`) may not be real destination IPs. Correlate end-to-end application or TLS checks (`curl`, `openssl s_client`) with controller delay tests, DNS results, and live connection chains.
+- **Read `testUrl` and matching `extra` history carefully**: historical probe URLs can remain in `extra`. An empty `history` means no recorded samples for the current object (not proof of lifetime failure, and failed tests may still record `0` delay); check timestamps, `alive` state, and measured delays together.
+- **Sample thoughtfully and respect metered providers**: avoid blaming a line or local config from a single timeout, do not run indiscriminate active delay tests across pay-as-you-go manual-only providers, and remember `curl` hitting a Cloudflare JS challenge (HTTP 403) does not necessarily mean browser access is broken—though not every 403 is a Cloudflare challenge.
+- **Bound streaming endpoints**: endpoints such as `/traffic`, `/memory`, and `/logs` stream indefinitely—always pass a timeout (e.g., `curl --max-time 5 http://127.0.0.1:9090/traffic`).
 
 ## Reporting
 
