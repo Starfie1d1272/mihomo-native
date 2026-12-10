@@ -8,21 +8,21 @@
 
 [简体中文](./README.md) | **English**
 
-**Agent-native · Skill-powered · Always-on** — a **Mihomo operational Skill and cross-platform native service configuration framework** built for the AI Agent era.
+**Make agents understand Mihomo. Make Mihomo built for agents.**
 
-Skip bloated desktop proxy GUIs, silent config overwrites, and black-box failures: install **Mihomo Skill** alone to let your AI agent safely operate Clash Verge Rev / Clash Party / FlClash / OpenClash, or use [`AGENTS.md`](./AGENTS.md) with your coding agent to deploy a clean, white-box, always-on **native Mihomo system service + Zashboard**.
+Let AI agents configure proxies, switch nodes, and diagnose network issues: install **Mihomo Skill** alone to work alongside Clash Verge Rev / Clash Party / FlClash / OpenClash, or use [`AGENTS.md`](./AGENTS.md) with a coding agent to deploy a **native Mihomo system service + Zashboard**—starting automatically at boot with auto-updating subscriptions and rules, no desktop GUI required, and no need for an AI agent to stay running day-to-day.
 
 ## Two Entry Points
 
 ### Entry A: Install Mihomo Skill Only (Keep Your Existing Client)
 
-Already using **Clash Verge Rev, Clash Party (Mihomo Party), FlClash, or OpenClash**? Install the bundled [`skills/mihomo/SKILL.md`](./skills/mihomo/SKILL.md) so Claude Code, Codex, Gemini CLI, or OpenCode can inspect, troubleshoot, and control Mihomo safely:
+Already using **Clash Verge Rev, Clash Party (Mihomo Party), FlClash, or OpenClash**? Install the bundled [`skills/mihomo/SKILL.md`](./skills/mihomo/SKILL.md) so an agent with local terminal access (Claude Code, Codex, Gemini CLI, OpenCode) can inspect, troubleshoot, and control Mihomo accurately:
 
 ```bash
 npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 ```
 
-> Without Node.js, copy [`skills/mihomo/SKILL.md`](./skills/mihomo/SKILL.md) directly into your agent's global skills directory.
+> Without Node.js, copy [`skills/mihomo/SKILL.md`](./skills/mihomo/SKILL.md) into `mihomo/SKILL.md` under your agent's global skills directory.
 
 **What you can ask your agent right away:**
 - "Check which egress node ChatGPT is using right now and whether UDP guards are active."
@@ -30,25 +30,26 @@ npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 - "Provider delay tests succeed, yet my browser cannot load sites—check rules, DNS, and live chains."
 - "Add a pinned local proxy port for my CLI / automation tool."
 
-**Built-in safety guardrails:** Ownership-first and Controller API-first operation (never overwrites GUI-generated runtime YAML or spawns a competing second core), mismatch circuit breaker (process ownership, config regeneration, Windows MSIX AppData redirection), zero-probe protection for metered providers, and Zashboard 404 recovery.
+**Built-in operational guardrails:** Ownership-first and Controller API-first guidance (never overwrites GUI-generated runtime YAML or spawns a competing second core), mismatch circuit breaker (process ownership, config regeneration, Windows MSIX AppData redirection), metered-provider probe isolation guidance, and Zashboard 404 recovery.
 
-### Entry B: Always-On Native Mihomo Deployment
+### Entry B: Always-On Native Mihomo Deployment (Linux / macOS / Windows / OpenWrt)
 
-No manual clone required—start in any Claude Code, Codex, Gemini CLI, or OpenCode session pointing at [`AGENTS.md`](./AGENTS.md):
+No always-open desktop GUI needed—the proxy runs independently as a native OS service with trackable config and inspectable live state shared between you and your agent. No manual clone required; start in any coding agent session with local terminal access:
 
 ```text
 Deploy or migrate this machine to Mihomo Native using AGENTS.md from https://github.com/Starfie1d1272/mihomo-native, reusing my existing subscriptions and settings where possible.
 ```
 
-1. **Preflight**: Detect OS/arch, existing proxy clients, local provider caches (redacted, zero secret leakage, no blind all-node probing), and network exceptions.
+1. **Preflight**: Detect OS/arch, existing proxy clients, local provider caches (redacted, no blind all-node probing), and network exceptions.
 2. **Recommend first**: Propose a lean configuration tailored to your real inventory (single-airport auto + manual picking, pure-manual/self-hosted nodes, multi-provider AI isolation, optional fixed listeners, or Smart core) without turning into a questionnaire bot.
-3. **Deploy safely with offline recovery**: Validate with `mihomo -t`, swap atomically into your OS service manager (`systemd` / `launchd` / WinSW / OpenClash) + Zashboard, and deliver a lightweight local offline recovery helper and rollback path.
+3. **Validate, deploy & deliver offline recovery**: Validate with `mihomo -t`, swap atomically into your OS service manager (`systemd` / `launchd` / WinSW / OpenClash) + Zashboard, and have the agent create a lightweight local control helper and rollback path.
 
 ## Day-to-Day Usage
 
+- **Always-on without daily upkeep**: Starts automatically at boot and updates subscriptions and `.mrs` rulesets on schedule—no desktop client or active AI agent needed for daily browsing.
 - **Zashboard UI**: Open `http://127.0.0.1:9090/ui/` on desktop (installable as a browser PWA). Closing the browser leaves the native background proxy service running uninterrupted.
-- **Agent-driven ops**: Ask your agent anytime to inspect egress, switch nodes, diagnose DNS/rule mismatches, or update configs safely.
-- **Offline recovery**: Use the bundled local control helper to check status, start/stop, restart, or roll back even without internet access or an active agent.
+- **Agent on demand**: Call on your agent only when you want to inspect egress, switch nodes, diagnose DNS/rule mismatches, or adjust routing.
+- **Offline recovery**: Use the local control helper created during deployment to check status, start/stop, restart, or roll back even if the proxy is down and your agent is offline.
 
 ## Architecture
 
@@ -56,7 +57,7 @@ Deploy or migrate this machine to Mihomo Native using AGENTS.md from https://git
 flowchart LR
     A["Public templates (base / client / gateway.yaml)"] --> R["render.py (deterministic offline render)"]
     B["Private spec (devices.local.yaml · outside repo)"] --> R
-    R --> C["Standard Mihomo YAML (zero custom DSL)"]
+    R --> C["Standard Mihomo YAML (no extra runtime)"]
     C --> D["Linux (systemd) / macOS (launchd) / Windows (WinSW)"]
     C --> E["OpenWrt Router (OpenClash)"]
     D --> F["Zashboard Web UI + Controller API"]
@@ -67,36 +68,55 @@ flowchart LR
 ## Key Capabilities
 
 - **Minimal by default, full power on demand**:
-  - **Single-airport minimal**: Renders a single visible group (`国外流量`) + `全网优选` while preserving core AI classification and conditional UDP guards.
+  - **Single-airport minimal**: Renders a single visible group (`国外流量`) + `全网优选` (supporting both auto-selection and manual node picking) while preserving core AI classification and conditional UDP guards.
   - **Pure-manual / self-hosted nodes**: Setting `roles.automatic: []` emits zero hidden auto groups and zero background probes; `国外流量` selects your nodes directly.
-  - **Opt-in advanced features**: Enable `regions`, `services` (merged `ai` or split `claude` / `openai` / `google` / `ai-general` / `youtube` / `tiktok`), conditional AI UDP guards, `fixed-egress` loopback listeners, native `extra-proxy-groups`, native `dialer-proxy` chains, and `core: smart` whenever needed.
-- **Strict zero-probe boundary**: `manual` / `reserve`-only providers must keep `health-check.enable: false`, enforced statically by `render.py` and unit tests.
-- **Orthogonal dual-core support**: Official [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases) (`core: standard`) defaults on desktops; [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (`core: smart`) defaults on gateways—switchable per device with one line (see [`deploy/core-selection.md`](./deploy/core-selection.md)).
+  - **Opt-in advanced features**: Enable `regions`, `services` (merged `ai` or split `claude` / `openai` / `google` / `ai-general` / `youtube` / `tiktok`), conditional AI UDP guards, `fixed-egress` per-app loopback listeners, native `extra-proxy-groups`, native `dialer-proxy` chains, and `core: smart` whenever needed.
+- **Strict auto-probe isolation**: `manual` / `reserve`-only providers must keep `health-check.enable: false`, enforced statically by `render.py` and unit tests.
+- **Dual-core support**: Official [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases) (`core: standard`, latency-based) defaults on desktops; [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (`core: smart`, adaptive routing) defaults on gateways—switchable per device with one line (see [`deploy/core-selection.md`](./deploy/core-selection.md)).
 - **Clean multi-device sync**: Public templates stay completely separate from private subscriptions/secrets; track your personal `devices.local.yaml` in a private Git repo (see [`deploy/multi-device.md`](./deploy/multi-device.md)).
 
 ## Manual Setup & Platform Guides
 
-1. Clone and set up a Python virtual environment (Python `>= 3.10`):
+1. Clone and install dependencies (Python `>= 3.10`):
 
    ```bash
+   # Linux / macOS
    git clone https://github.com/Starfie1d1272/mihomo-native.git
    cd mihomo-native
    python3 -m venv .venv
    .venv/bin/pip install -r requirements.txt
    ```
 
-2. Create your private spec **outside** this public repository (based on [`devices.example.yaml`](./devices.example.yaml)):
+   ```powershell
+   # Windows PowerShell
+   git clone https://github.com/Starfie1d1272/mihomo-native.git
+   cd mihomo-native
+   py -3 -m venv .venv
+   .\.venv\Scripts\pip install -r requirements.txt
+   ```
+
+2. Create your private spec **outside** this public repository (based on [`devices.example.yaml`](./devices.example.yaml)), fill in your real subscriptions, and remove unused example providers:
 
    ```bash
+   # Linux / macOS
    mkdir -p ../mihomo-private
    cp devices.example.yaml ../mihomo-private/devices.local.yaml
    ```
 
-3. Render your target and run contract tests:
+   ```powershell
+   # Windows PowerShell
+   New-Item -ItemType Directory -Force ..\mihomo-private | Out-Null
+   Copy-Item devices.example.yaml ..\mihomo-private\devices.local.yaml
+   ```
+
+3. Render your target config:
 
    ```bash
+   # Linux / macOS
    .venv/bin/python render.py --devices ../mihomo-private/devices.local.yaml --target macos
-   .venv/bin/python -m unittest discover -s tests -v
+
+   # Windows PowerShell
+   .\.venv\Scripts\python render.py --devices ..\mihomo-private\devices.local.yaml --target windows
    ```
 
 4. Follow your platform deployment guide:
@@ -108,9 +128,12 @@ flowchart LR
    - [Multi-Device Private Sync](./deploy/multi-device.md)
    - [Routing Policy & Architecture (`POLICY.md`)](./POLICY.md)
 
+> Development & contract tests: after editing public templates or `render.py`, run `.venv/bin/python -m unittest discover -s tests -v`.
+
 ## Baseline & Non-Goals
 
 - **Routing baseline**: Designed for China mainland split-routing (direct domestic traffic plus CN mirrors for Steam, game platforms, NVIDIA, Microsoft, and Apple; overseas traffic proxied on demand) powered by official [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat) `.mrs` rulesets.
+- **Unofficial project**: Independent open-source configuration framework and Skill built on Mihomo—not an official MetaCubeX client or core fork.
 - **Non-Goals**: Not a GUI client, not a subscription converter, not a custom template DSL, not a wrapper daemon, and never hosts proxy nodes or credentials.
 
 ## License

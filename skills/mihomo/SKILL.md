@@ -1,6 +1,8 @@
 ---
 name: mihomo
 description: Inspect, troubleshoot, control, and maintain Mihomo-based proxy setups—both generic Mihomo GUI/router clients (Clash Verge Rev, Clash Party, FlClash, OpenClash) and native deployments managed by mihomo-native. Use when checking proxy status, DNS resolution, rule matches, AI egress, hung connections, slow downloads, or updating Mihomo configs.
+license: MIT
+compatibility: Requires an agent with local terminal access and access to the active Mihomo controller for runtime operations.
 ---
 
 # Mihomo Ops & Diagnostics
