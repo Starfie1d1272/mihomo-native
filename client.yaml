@@ -108,6 +108,10 @@ listeners:
     listen: 127.0.0.1
     proxy: 固定出口·德国
 
+# Default region-group parameters for `core: standard` (desktop default).
+# Setting `core: smart` on a client device overlays Smart defaults (`type: smart`,
+# `prefer-asn: true`, `uselightgbm: false`, `collectdata: false`) while preserving shared
+# health-check settings and `tolerance: 50`.
 region-group-defaults:
   type: url-test
   url: https://www.cloudflare.com/robots.txt

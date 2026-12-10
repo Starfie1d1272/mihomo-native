@@ -1,6 +1,7 @@
 # Shared OpenClash gateway baseline (home / dorm routers)
 # OpenClash manages TUN, Dnsmasq, firewall and LAN bypass; this layer supplies business policy.
-# Provider-specific tuning such as `policy-priority` belongs in private devices.local.yaml overrides.
+# Gateways default to `core: smart` (vernesong/mihomo). Keep `uselightgbm: false` and
+# `collectdata: false` by default; `policy-priority` belongs in private devices.local.yaml overrides.
 
 lgbm-auto-update: false
 

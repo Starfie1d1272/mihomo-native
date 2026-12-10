@@ -2,7 +2,7 @@
 
 **一套简洁、可维护的 Mihomo 配置，为开发者的日常网络而设计。**
 
-[English](./README.md) · [设计文档 (`POLICY.md`)](./POLICY.md) · [Agent 部署指引 (`AGENTS.md`)](./AGENTS.md) · [运维 Skill (`skills/mihomo/SKILL.md`)](./skills/mihomo/SKILL.md)
+[English](./README.md) · [设计文档 (`POLICY.md`)](./POLICY.md) · [内核选择指南](./deploy/core-selection.md) · [Agent 部署指引 (`AGENTS.md`)](./AGENTS.md) · [运维 Skill (`skills/mihomo/SKILL.md`)](./skills/mihomo/SKILL.md)
 
 在 Linux、macOS、Windows 和 OpenWrt 路由器上复用同一套分流策略，像管理代码一样管理、审查和迁移你的代理配置。
 
@@ -12,11 +12,21 @@
 
 - **Configuration as Code** — 公共分流策略由清晰、可版本管理的 YAML（`base.yaml`）定义，与个人订阅和设备差异分离，方便审查、回滚与跨设备复用。
 - **原生运行，按需管理** — 桌面端由系统服务托管 Mihomo（`systemd` / `launchd` / WinSW），通过 Zashboard 管理节点和实时连接，无需常驻额外的桌面代理管理进程。
+- **自由选择代理内核** — 桌面端同时支持官方 **标准 Mihomo**（`url-test`）与 **Mihomo Smart**（基于真实连接质量的自适应选路），共享相同的规则、DNS、固定出口与 Zashboard 管理方式。
 - **跨设备复用** — 桌面端与 OpenClash 网关共享同一套分流策略，各设备按需渲染部署，不再维护多份互相漂移的手工覆写脚本。
 - **面向开发者的分流** — ChatGPT/Codex、Claude、Google 与其他 AI 服务支持独立出口选择（并为不支持 UDP 的节点提供条件 UDP 守卫），Steam、NVIDIA、Microsoft、Apple 等国内下载 CDN 优先直连。
 - **简洁的面板结构** — 桌面端 8 个可见策略组，网关端 5 个，兼顾自动优选与手动固定出口。
-- **灵活的订阅管理** — 支持单订阅、本地节点文件（`file`/`inline`）或多订阅组合，可将自动测速池与按量计费的手动专用订阅分开管理（手动专用订阅不参与定期测速）。
-- **Agent 友好** — 可直接让本地 Coding Agent 协助安装、迁移和日常排查，同时提供完整可独立执行的手动部署指南。
+- **灵活的订阅管理** — 支持单订阅、本地节点文件（`file`/`inline`）或多订阅组合，可将自动优选池与按量计费的手动专用订阅分开管理（手动专用订阅不参与定期测速）。
+- **Agent 友好** — 本地 Coding Agent 会先自动预检环境，结合现状推荐合适的内核与迁移方案，再执行部署、验证与日常排查；同时也提供完整可独立执行的手动部署指南。
+
+## 自由选择代理内核
+
+桌面端支持通过设备级 `core` 字段在官方 Mihomo 与 Mihomo Smart 之间自由选择（默认桌面 `standard`、网关 `smart`）：
+
+- **标准 Mihomo**（[MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases)）：官方稳定版配合基于延迟的 `url-test` 自动优选，维护省心、行为可预测，适合通过系统包管理器自动更新。
+- **Mihomo Smart**（[vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha)）：滚动 Alpha 分支，结合历史连接质量、目标网络（ASN）与可选 `policy-priority` 节点权重进行智能选路，适合多节点环境下进一步优化真实吞吐与可用性。
+
+两种内核共享完全相同的分流规则、DNS 策略、固定出口和 Zashboard 管理方式。首次部署时，Agent 会根据当前网络环境介绍两种方案并由你选择。详见 [`deploy/core-selection.md`](./deploy/core-selection.md)。
 
 ## 快速开始
 
@@ -162,7 +172,7 @@ npx skills add Starfie1d1272/mihomo-unified-config --skill mihomo -g
 | **订阅节点** | Mihomo 通过 HTTP `proxy-providers` 自动刷新（默认每小时）。 |
 | **MRS 规则集** | Mihomo 通过 `rule-providers` 自动刷新（默认每 24 小时）。 |
 | **公共模板或私有配置** | 按需拉取公共模板或私有配置仓库的更新（`git pull --ff-only`）→ 重新执行 `render.py --target <device>` → `mihomo -t` 校验 → 覆盖配置并重载或重启服务（**如有其他受影响设备，请同步重新部署**）。 |
-| **Mihomo 内核** | 系统包管理器（`pacman` / `brew` 等）或 [GitHub Releases](https://github.com/MetaCubeX/mihomo/releases)。 |
+| **Mihomo 内核** | 标准版通过系统包管理器（`pacman` / `brew` 等）或 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases) 更新；Smart 版通过 [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) 更新（详见 [`deploy/core-selection.md`](./deploy/core-selection.md)）。 |
 | **Agent Skill** | `npx skills update mihomo -g`（或手动更新用户级 Skill 目录中的 `SKILL.md`）。 |
 
 ## 设计文档、开发测试与许可

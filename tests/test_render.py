@@ -146,6 +146,55 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
             self.assertEqual(region_group["type"], "smart")
             self.assertNotIn("policy-priority", region_group)
 
+    def test_desktop_core_smart_switches_only_region_groups(self) -> None:
+        spec = copy.deepcopy(self.spec)
+        spec["devices"]["linux"]["core"] = "smart"
+        spec["devices"]["linux"]["region-group-defaults"] = {"policy-priority": "IEPL:1.15"}
+        cfg = render.render_device("linux", spec)
+
+        self.assertNotIn("core", cfg)
+        self.assertIs(cfg["lgbm-auto-update"], False)
+
+        visible = [g for g in cfg["proxy-groups"] if not g.get("hidden", False)]
+        self.assertEqual(len(visible), 8)
+
+        by_name = {g["name"]: g for g in cfg["proxy-groups"]}
+        for region_name in ("全网优选", "香港优选", "日本优选", "新加坡优选", "美国优选"):
+            g = by_name[region_name]
+            self.assertEqual(g["type"], "smart")
+            self.assertIs(g["prefer-asn"], True)
+            self.assertIs(g["uselightgbm"], False)
+            self.assertIs(g["collectdata"], False)
+            self.assertEqual(g["empty-fallback"], "REJECT")
+            self.assertEqual(g["policy-priority"], "IEPL:1.15")
+            self.assertEqual(g["use"], spec["roles"]["automatic"])
+
+        self.assertEqual(by_name["Claude"]["type"], "select")
+        self.assertEqual(by_name["Claude"]["use"], spec["roles"]["manual"])
+        self.assertEqual(by_name["ChatGPT自动"]["type"], "fallback")
+        self.assertEqual(by_name["Google自动"]["type"], "fallback")
+        self.assertEqual(cfg["rules"], self.rendered["linux"]["rules"])
+
+    def test_gateway_core_standard_strips_smart_fields(self) -> None:
+        spec = copy.deepcopy(self.spec)
+        spec["devices"]["gateway-home"]["core"] = "standard"
+        cfg = render.render_device("gateway-home", spec)
+
+        self.assertNotIn("core", cfg)
+        self.assertNotIn("lgbm-auto-update", cfg)
+        by_name = {g["name"]: g for g in cfg["proxy-groups"]}
+        for region_name in ("全网优选", "香港优选", "日本优选", "新加坡优选", "美国优选"):
+            g = by_name[region_name]
+            self.assertEqual(g["type"], "url-test")
+            for smart_key in ("prefer-asn", "uselightgbm", "collectdata", "policy-priority"):
+                self.assertNotIn(smart_key, g)
+
+    def test_validate_spec_rejects_invalid_core(self) -> None:
+        bad_core = copy.deepcopy(self.spec)
+        bad_core["devices"]["linux"]["core"] = "invalid-core"
+        with self.assertRaises(ValueError):
+            render.validate_spec(bad_core)
+
 
 if __name__ == "__main__":
     unittest.main()

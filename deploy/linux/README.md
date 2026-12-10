@@ -2,7 +2,8 @@
 
 ## Requirements
 
-- Official [Mihomo](https://github.com/MetaCubeX/mihomo/releases) binary (`>= v1.19.33`). Distro packages (e.g., Arch/CachyOS) typically install to `/usr/bin/mihomo` with a unit at `/usr/lib/systemd/system/mihomo.service`; manual installs often use `/usr/local/bin/mihomo`.
+- **Standard core (default)**: Official [Mihomo](https://github.com/MetaCubeX/mihomo/releases) binary (`>= v1.19.33`). Distro packages (e.g., Arch/CachyOS) typically install to `/usr/bin/mihomo` with a unit at `/usr/lib/systemd/system/mihomo.service`; manual installs often use `/usr/local/bin/mihomo`.
+- **Smart core (optional, `core: smart`)**: [vernesong/mihomo `Prerelease-Alpha`](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (`.gz`, `.deb`, `.rpm`, or Arch `.pkg.tar.zst` matching your architecture). To keep distro updates from overwriting Smart—and simplify rollback—install to `/usr/local/bin/mihomo-smart` and point a `systemd` drop-in (`systemctl edit mihomo`) at it, or hold the distro `mihomo` package. See [`../core-selection.md`](../core-selection.md).
 - Rendered `dist/linux.yaml` from `render.py --target linux`.
 - Optional for offline cold start: `BundleMRS.7z` from [MetaCubeX/meta-rules-dat releases](https://github.com/MetaCubeX/meta-rules-dat/releases).
 - Normal administrator authentication (`sudo` or your desktop's Polkit prompt) for writing `/etc/mihomo` and managing `systemd`.
@@ -58,7 +59,7 @@
 ## Update
 
 - **Config template or private settings**: pull updates (`git pull --ff-only`), re-run `render.py --target linux`, follow the candidate validation and replacement steps in Path A above, then run `sudo systemctl restart mihomo`.
-- **Mihomo binary**: upgrade via your package manager or replace the binary, then `sudo systemctl restart mihomo`.
+- **Mihomo binary**: upgrade via your chosen core's channel (package manager or official releases for Standard; `Prerelease-Alpha` for Smart—do not overwrite a Smart setup with an official `release` package), then `sudo systemctl restart mihomo`.
 
 ## Stop / Restart
 

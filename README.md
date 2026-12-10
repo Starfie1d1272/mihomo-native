@@ -2,7 +2,7 @@
 
 **A clean, maintainable Mihomo setup for developers.**
 
-[简体中文](./README.zh-CN.md) · [Architecture & Policy](./POLICY.md) · [Agent Guide (`AGENTS.md`)](./AGENTS.md) · [Ops Skill (`skills/mihomo/SKILL.md`)](./skills/mihomo/SKILL.md)
+[简体中文](./README.zh-CN.md) · [Architecture & Policy](./POLICY.md) · [Core Selection](./deploy/core-selection.md) · [Agent Guide (`AGENTS.md`)](./AGENTS.md) · [Ops Skill (`skills/mihomo/SKILL.md`)](./skills/mihomo/SKILL.md)
 
 Manage your proxy configuration like code, with shared routing policies across Linux, macOS, Windows, and OpenWrt.
 
@@ -12,11 +12,21 @@ Run Mihomo natively on desktops, keep OpenClash on routers, and manage connectio
 
 - **Configuration as Code** — Shared routing rules live in readable, version-controlled YAML (`base.yaml`), separated from your private subscriptions and per-device overrides.
 - **Native execution, on-demand UI** — Mihomo runs as a system service (`systemd`, `launchd`, WinSW) and hosts Zashboard locally at `http://127.0.0.1:9090/ui/`. Closing the dashboard never interrupts the proxy service.
+- **Choice of proxy core** — Desktops support both official **Standard Mihomo** (`url-test`) and **Mihomo Smart** (live-traffic adaptive selection) with the same rules, DNS, fixed-egress groups, and Zashboard UI.
 - **Shared routing policy** — Reuse the same rules across desktop clients and OpenClash gateways, deploying to each device on demand without maintaining diverging per-machine scripts.
 - **Developer-focused defaults** — Independent egress selection for Claude, ChatGPT/Codex, Google, and other AI services (with conditional UDP guards for non-UDP nodes), plus domestic-first routing for Steam, NVIDIA, Microsoft, and Apple CN downloads.
-- **Minimal UI** — **8 visible proxy groups** on desktops and **5** on gateways, combining automatic latency selection with manual fixed-egress groups.
-- **Flexible providers** — Works with a single subscription, local node files (`file`/`inline`), or multiple providers separating automatic latency pools from manual-only pay-as-you-go subscriptions (which skip periodic health checks).
-- **Agent-friendly** — Let a local coding agent assist with installation, migration, verification, and ongoing diagnostics, or follow the complete manual path below.
+- **Minimal UI** — **8 visible proxy groups** on desktops and **5** on gateways, combining automatic region selection with manual fixed-egress groups.
+- **Flexible providers** — Works with a single subscription, local node files (`file`/`inline`), or multiple providers separating automatic pools from manual-only pay-as-you-go subscriptions (which skip periodic health checks).
+- **Agent-friendly** — Let a local coding agent inspect your environment, recommend a suitable core and migration plan, verify live operation, and assist with ongoing diagnostics—or follow the complete manual path below.
+
+## Choose Your Core
+
+Desktop targets support both official Mihomo and Mihomo Smart via an optional per-device `core` field (`standard` by default on desktops, `smart` on gateways):
+
+- **Standard Mihomo** ([MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases)): official stable releases with latency-based `url-test` selection—simple, predictable, and easy to keep updated via system package managers.
+- **Mihomo Smart** ([vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha)): rolling Alpha builds that adapt node selection using live connection quality, target networks (ASN), and optional `policy-priority` weights.
+
+Both cores share identical routing rules, DNS settings, fixed-egress groups, and Zashboard workflows. During first-time deployment, your agent inspects the current setup, explains both options, and lets you choose before making changes. See [`deploy/core-selection.md`](./deploy/core-selection.md).
 
 ## Quick Start
 
@@ -162,7 +172,7 @@ Routine node and ruleset updates happen automatically inside Mihomo—you only r
 | **Subscriptions (nodes)** | Automatically refreshed by Mihomo's HTTP `proxy-providers` (default 1h). |
 | **MRS Rulesets** | Automatically refreshed by Mihomo's `rule-providers` (default 24h). |
 | **Shared template or private config** | Pull updates from the relevant public or private repository (`git pull --ff-only`), re-run `render.py --target <device>`, run `mihomo -t`, apply config, and reload or restart the service (**repeat on other affected devices**). |
-| **Mihomo binary** | System package manager (`pacman`, `brew`, etc.) or [GitHub Releases](https://github.com/MetaCubeX/mihomo/releases). |
+| **Mihomo binary** | System package manager (`pacman`, `brew`, etc.) or [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases) for Standard; [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) for Smart (see [`deploy/core-selection.md`](./deploy/core-selection.md)). |
 | **Agent Skill** | `npx skills update mihomo -g` (or re-copy `skills/mihomo/SKILL.md` to your user skills directory). |
 
 ## Architecture, Testing & License

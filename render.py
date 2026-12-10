@@ -41,6 +41,32 @@ def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]
     return result
 
 
+VALID_CORES = ("standard", "smart")
+SMART_ONLY_GROUP_KEYS = (
+    "prefer-asn",
+    "uselightgbm",
+    "collectdata",
+    "sample-rate",
+    "policy-priority",
+)
+SMART_REGION_OVERLAY: dict[str, Any] = {
+    "type": "smart",
+    "prefer-asn": True,
+    "uselightgbm": False,
+    "collectdata": False,
+}
+
+
+def resolve_core(kind: str, device: dict[str, Any]) -> str:
+    """Resolve effective core mode ('standard' or 'smart') for a device."""
+    core = device.get("core")
+    if core is None:
+        return "smart" if kind == "gateway" else "standard"
+    if core not in VALID_CORES:
+        raise ValueError(f"Invalid core '{core}': expected one of {VALID_CORES}")
+    return str(core)
+
+
 def validate_spec(spec: dict[str, Any]) -> None:
     """Validate provider roles, health-check boundaries, and device definitions."""
     if not isinstance(spec, dict):
@@ -85,12 +111,22 @@ def validate_spec(spec: dict[str, Any]) -> None:
     if not isinstance(devices, dict) or not devices:
         raise ValueError("Device spec must define a non-empty 'devices' mapping")
 
+    for dev_name, dev_cfg in devices.items():
+        if not isinstance(dev_cfg, dict):
+            raise ValueError(f"Device '{dev_name}' must be a YAML mapping")
+        core = dev_cfg.get("core")
+        if core is not None and core not in VALID_CORES:
+            raise ValueError(
+                f"Device '{dev_name}' has invalid core '{core}': expected one of {VALID_CORES}"
+            )
+
 
 def build_proxy_groups(
     base: dict[str, Any],
     profile: dict[str, Any],
     spec: dict[str, Any],
     device: dict[str, Any],
+    core: str,
 ) -> list[dict[str, Any]]:
     roles = spec.get("roles", {})
     auto_providers = list(roles.get("automatic", []))
@@ -102,8 +138,16 @@ def build_proxy_groups(
         base.get("region-filters", {}),
         spec.get("region-filters", {}),
     )
+    base_defaults = copy.deepcopy(profile.get("region-group-defaults", {}))
+    if core == "smart":
+        base_defaults.update(SMART_REGION_OVERLAY)
+    else:
+        base_defaults["type"] = "url-test"
+        for smart_key in SMART_ONLY_GROUP_KEYS:
+            base_defaults.pop(smart_key, None)
+
     defaults = deep_merge(
-        profile.get("region-group-defaults", {}),
+        base_defaults,
         device.get("region-group-defaults", {}),
     )
     default_selected = spec.get("default-selected", {})
@@ -298,6 +342,7 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
     kind = device.pop("kind")
     if kind not in ("client", "gateway"):
         raise SystemExit(f"Invalid kind '{kind}' for device '{device_name}'")
+    core = resolve_core(kind, device)
 
     base = load_yaml(ROOT / "base.yaml")
     profile = load_yaml(ROOT / f"{kind}.yaml")
@@ -315,6 +360,7 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
 
     extra_fake_ip = device.pop("extra-fake-ip-filter", [])
     device_meta_keys = (
+        "core",
         "extra-rules",
         "enable-ads-rule",
         "cn-ip-no-resolve",
@@ -324,6 +370,11 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
 
     config = deep_merge(base_clean, profile_clean)
     config = deep_merge(config, device_overrides)
+
+    if core == "smart" and "lgbm-auto-update" not in config:
+        config["lgbm-auto-update"] = False
+    elif core == "standard" and "lgbm-auto-update" not in device_overrides:
+        config.pop("lgbm-auto-update", None)
 
     # Allow top-level controller secret injection from private spec
     if "secret" not in config and spec.get("secret"):
@@ -337,7 +388,7 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
         config["dns"]["fake-ip-filter"] = flt
 
     config["proxy-providers"] = copy.deepcopy(spec.get("providers", {}))
-    config["proxy-groups"] = build_proxy_groups(base, profile, spec, device)
+    config["proxy-groups"] = build_proxy_groups(base, profile, spec, device, core)
     config["rules"] = build_rules(base, profile, device)
     return config
 

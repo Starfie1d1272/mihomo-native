@@ -35,6 +35,7 @@ clash_meta -t -f /etc/openclash/config/<your-config>.yaml
    - Manual/reserve-only providers emit zero background health-check traffic.
    - CN/download domains resolve via domestic DNS while overseas/AI domains resolve via proxy DNS.
    - If you configured `policy-priority` in your private `devices.local.yaml`, check actual weights via `GET /group/<name>/weights`.
+   - Confirm OpenClash's own Smart overwrite switches (e.g. `auto_smart_switch`, `smart_policy_priority`, `smart_enable_lgbm`) are not overriding the groups rendered by `render.py`—always inspect the generated runtime YAML on the router.
    - LAN devices, NAS/DDNS rules, and DHCP Option 6 bypass clients continue working normally.
 
 ## Update

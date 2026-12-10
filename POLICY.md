@@ -22,7 +22,8 @@
 
 ## 2. 桌面三端统一基线（Native Mihomo + Zashboard）
 
-- **内核与管理面**：官方稳定版 Mihomo（推荐 v1.19.33+）+ Zashboard（`external-ui-url` 原生托管）。
+- **内核与管理面**：默认使用官方稳定版 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases)（`core: standard`，推荐 v1.19.33+），并正式支持可选 [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) Smart 内核（`core: smart`）；管理面统一由 Zashboard（`external-ui-url` 原生托管）承担。
+- **内核模式与业务分流正交**：切换 `core: smart` 仅替换 5 个隐藏地区优选组的选路机制（`type: smart`、`prefer-asn: true`、`uselightgbm: false`、`collectdata: false`），不改变 8/5 个可见业务组、Claude 手动隔离、ChatGPT/Google 业务探活 Fallback、`manual/reserve` 零探活边界、`.mrs` 规则集与 DNS/TUN 架构。详见 [`deploy/core-selection.md`](./deploy/core-selection.md)。
 - **协议栈与 DNS**：统一 `tun.stack: mips`、`dns.enhanced-mode: fake-ip`、`tcp-concurrent: true`、`unified-delay: true`、`find-process-mode: off`。
 - **系统 DNS 接管（仅保留真实平台差异）**：
   - Linux：`systemd` + `tun.auto-redirect: true` + `tun.dns-mode: hijack` + `tun.strict-route: true`。

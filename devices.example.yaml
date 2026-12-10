@@ -1,6 +1,15 @@
 # Neutral example device & provider specification.
-# Copy to a private location outside this public repo (e.g. Knowledge_Base/Proxy/devices.local.yaml)
+# Copy to a private location outside this public repo (e.g. ../mihomo-private/devices.local.yaml)
 # and fill in your real subscription URLs and local network exceptions.
+#
+# Quick decision guide for agents and users:
+# - Single subscription: put the same provider in both `roles.automatic` and `roles.manual`,
+#   set `roles.reserve: []`, and remove unused `provider-b` / `provider-c` entries.
+# - Local static node YAML (no subscription URL): use `type: file` (path relative to HomeDir
+#   with a `proxies:` list) or `type: inline` (`payload:`) instead of `type: http`.
+# - Per-device `core`: omit to keep defaults (desktop: `standard`, gateway: `smart`), or set
+#   `core: smart` on desktops to switch the 5 hidden region groups to Smart (requires the
+#   vernesong/mihomo Smart binary). See deploy/core-selection.md before switching.
 
 providers:
   provider-a:
@@ -58,21 +67,34 @@ default-selected: {}
 devices:
   linux:
     kind: client
+    # Optional core selection: `standard` (default, MetaCubeX/mihomo + url-test) or `smart` (vernesong/mihomo).
+    # core: smart
+    # Optional Smart-only tuning (applied on top of the Smart baseline when `core: smart`):
+    # - `policy-priority`: matches node name/regex (first match wins, positive factor only; >1 raises priority,
+    #   <1 lowers priority; some selection paths compare priority before latency).
+    # - `prefer-asn: true` (default in Smart): auto-downloads <HomeDir>/ASN.mmdb and may trigger extra DNS lookups.
+    # - `uselightgbm: false` (default): Smart still learns from live traffic without LightGBM.
+    # - `collectdata: false` (default): keep false unless collecting training CSVs (logs visited targets).
+    # region-group-defaults:
+    #   policy-priority: "IEPL:1.15"
+    # Preserve legacy local proxy listeners if existing local tools depend on them:
+    # mixed-port: 7890
     tun:
       auto-redirect: true
       dns-mode: hijack
       strict-route: true
-    # Note: fake-ip-filter only disables Fake-IP; add extra-rules if the VPN endpoint must also force DIRECT.
+    # `extra-fake-ip-filter` only bypasses Fake-IP; also add `extra-rules` if a VPN/corporate endpoint must force DIRECT.
     extra-fake-ip-filter:
       - "vpn.example.com"
       - "+.vpn.example.com"
 
   windows:
     kind: client
+    # core: smart
     tun:
       dns-mode: hijack
       strict-route: true
-      # Optional route exclusions: 192.168.0.0/16 bypasses LAN; "::/0" bypasses IPv6 (not an IPv6 disable switch).
+      # Optional route exclusions: 192.168.0.0/16 bypasses LAN; "::/0" bypasses IPv6 (not an OS IPv6 disable switch).
       route-exclude-address:
         - 192.168.0.0/16
     extra-fake-ip-filter:
@@ -81,6 +103,7 @@ devices:
 
   macos:
     kind: client
+    # core: smart
     tun:
       dns-mode: native
     dns:
@@ -93,7 +116,8 @@ devices:
 
   gateway-home:
     kind: gateway
-    # Optional provider-specific Smart tuning (verify weight direction on your Smart core)
+    # Gateways default to `core: smart`. Set `core: standard` if running official MetaCubeX/mihomo instead.
+    # Optional Smart node priority (matches node name/regex; first match wins, positive factor only):
     # region-group-defaults:
     #   policy-priority: "IEPL:1.15"
     extra-rules:
@@ -106,5 +130,6 @@ devices:
   gateway-dorm:
     kind: gateway
     ipv6: false
+    # Recommended on memory-constrained routers; keep `uselightgbm: false` on low-RAM gateways.
     geodata-loader: memconservative
     cn-ip-no-resolve: true

@@ -2,7 +2,8 @@
 
 ## Requirements
 
-- Official [Mihomo](https://github.com/MetaCubeX/mihomo/releases) binary (`>= v1.19.33`) at `/usr/local/bin/mihomo` (matching `ProgramArguments` in `deploy/macos/com.mihomo.daemon.plist`). On Apple Silicon, if installed via Homebrew (`/opt/homebrew/bin/mihomo`), either symlink it to `/usr/local/bin/mihomo` or update `ProgramArguments` in the plist to match.
+- **Standard core (default)**: Official [Mihomo](https://github.com/MetaCubeX/mihomo/releases) binary (`>= v1.19.33`) at `/usr/local/bin/mihomo` (matching `ProgramArguments` in `deploy/macos/com.mihomo.daemon.plist`). On Apple Silicon, if installed via Homebrew (`/opt/homebrew/bin/mihomo`), either symlink it to `/usr/local/bin/mihomo` or update `ProgramArguments` in the plist to match.
+- **Smart core (optional, `core: smart`)**: [vernesong/mihomo `Prerelease-Alpha`](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (`darwin-arm64.gz` on Apple Silicon or `darwin-amd64.gz` on Intel). Install to `/usr/local/bin/mihomo` (or `/usr/local/bin/mihomo-smart` and update the plist) so `brew upgrade` does not overwrite it. See [`../core-selection.md`](../core-selection.md).
 - Rendered `dist/macos.yaml` from `render.py --target macos`.
 - Optional for offline cold start: `BundleMRS.7z` from [MetaCubeX/meta-rules-dat releases](https://github.com/MetaCubeX/meta-rules-dat/releases).
 
@@ -39,7 +40,7 @@ sudo launchctl kickstart -k system/com.mihomo.daemon
 ## Update
 
 - **Config template or private settings**: pull updates (`git pull --ff-only`), re-run `render.py --target macos`, follow the candidate validation and replacement steps above, then restart via `sudo launchctl kickstart -k system/com.mihomo.daemon`.
-- **Mihomo binary updates**: upgrade via Homebrew or replace `/usr/local/bin/mihomo`, then restart via `kickstart`.
+- **Mihomo binary updates**: upgrade via Homebrew or official releases for Standard, or replace the binary from `Prerelease-Alpha` for Smart (do not switch a Smart setup onto official `release`), then restart via `kickstart`.
 
 ## Stop / Restart
 
