@@ -45,23 +45,24 @@ Reuse existing compatible binaries, packages, and private configs whenever possi
 Skip this step during routine updates, diagnostics, or when the user already stated all preferences.
 
 Present a concise preflight summary (detected setup, reusable items, and grounded recommendations—e.g. keep an existing Smart core instead of downgrading, reuse an existing private repo, keep detected listeners/VPN exceptions, keep `uselightgbm: false` on low-RAM routers), then ask **only unresolved decisions in one compact message**:
-1. **Core choice** (skip if already specified): **Standard Mihomo** (`core: standard`, official stable + `url-test`, package-manager friendly) vs. **Mihomo Smart** (`core: smart`, adaptive live-traffic selection + optional `policy-priority`, rolling Alpha).
-2. **Migration scope** (skip on fresh installs or if already specified): preserve detected listeners (`mixed-port: 7890`, etc.) and LAN/VPN exceptions vs. clean defaults.
-3. **Provider roles** (only when multiple subscriptions or ambiguous roles are detected; skip for single-subscription setups): confirm `automatic` vs. `manual`/`reserve` assignment.
-4. **Fixed egress needs** (independent of subscription count; skip if already clear): confirm whether to keep detected fixed egress nodes or country listeners (`固定出口·美国/日本/德国`).
+1. **Private config source** (only if no local private repo/`devices.local.yaml` was found): ask whether to clone an existing remote private config repo from another device, migrate detected local configs, or start fresh.
+2. **Core choice** (skip if already specified): **Standard Mihomo** (`core: standard`, official stable + `url-test`, package-manager friendly) vs. **Mihomo Smart** (`core: smart`, adaptive live-traffic selection + optional `policy-priority`, rolling Alpha).
+3. **Migration scope** (skip on fresh installs or if already specified): preserve detected listeners (`mixed-port: 7890`, etc.) and LAN/VPN exceptions vs. clean defaults.
+4. **Provider roles** (only when multiple subscriptions or ambiguous roles are detected; skip for single-subscription setups): confirm `automatic` vs. `manual`/`reserve` assignment.
+5. **Fixed egress needs** (independent of subscription count; skip if already clear): confirm whether to keep detected fixed egress nodes or country listeners (`固定出口·美国/日本/德国`).
 
 Once answered, proceed directly through render → validate → deploy → verify without asking confirmation on every step (except before interrupting an active SSH/RDP session).
 
 ### 3. Prepare private configuration
 
 Support all three starting points:
-- **Existing proxy client / private repo**: reuse an existing `devices.local.yaml` if found; otherwise extract subscription URLs, custom headers, fixed nodes, and LAN/VPN/DDNS exceptions from existing configs.
+- **Existing proxy client / private repo**: reuse an existing local or cloned remote `devices.local.yaml` if available; otherwise extract subscription URLs, custom headers, fixed nodes, and LAN/VPN/DDNS exceptions from existing configs.
 - **Local node YAML**: reuse Mihomo's native `file` (path relative to HomeDir with a `proxies:` list) or `inline` (`payload:`) provider directly—no converter needed.
 - **Fresh setup**: ask for Clash/Mihomo subscription URL(s) only when none can be discovered locally.
 
 Create or update `devices.local.yaml` **outside** this public repo based on `devices.example.yaml`:
 - Set `core: smart` or `core: standard` explicitly when overriding the platform default, and keep the installed binary aligned (`render.py` rejects conflicting `region-group-defaults.type` or Smart-only keys under `core: standard`).
-- Prefer extracting sensitive fields via a local script/tool rather than printing raw credentials into logs; keep private specs, backups, and rendered files `0600` on POSIX.
+- Prefer extracting sensitive fields via a local script/tool rather than printing raw credentials into logs; keep private specs, backups, rendered files, and any temporary staging directories restricted (`0600`/`0700` on POSIX), and remove temporary copies containing credentials or provider caches after verification (while keeping the valid rollback backup and `cache.db`).
 - Single-provider setups can assign the same provider to `automatic` and `manual` (`reserve: []`) and remove unused example providers. Providers used **only** for `manual`/`reserve` must keep `health-check.enable: false`.
 - Never commit credentials, secrets, personal exceptions, or `dist/*.yaml` into this **public** repo (see `deploy/multi-device.md` for private config repos).
 

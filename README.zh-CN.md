@@ -40,7 +40,8 @@
 https://raw.githubusercontent.com/Starfie1d1272/mihomo-unified-config/main/AGENTS.md
 ```
 
-支持三种起点：
+支持四种起点：
+- **已有私有配置仓库（新设备）**：如果已在其他设备上用私有 Git 仓库维护 `devices.local.yaml`，提示仓库地址即可让 Agent 直接克隆并复用现有订阅与角色分配。
 - **已有代理客户端**（Clash Verge Rev、Mihomo Party、服务商客户端、OpenClash）：Agent 会检查现有配置与订阅元数据，迁移可用的订阅、自定义请求头及内网例外。
 - **已有本地配置或节点文件**：即使手头只有静态节点 YAML 而没有订阅链接，也可以直接复用 Mihomo 原生的 `file` / `inline` Provider，无需订阅转换器。
 - **从零开始**：去你的代理服务商后台复制 Clash / Mihomo 订阅链接，按 Agent 提示填入即可。

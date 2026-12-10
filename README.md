@@ -40,7 +40,8 @@ Read the following guide and help me deploy or migrate to mihomo-unified-config 
 https://raw.githubusercontent.com/Starfie1d1272/mihomo-unified-config/main/AGENTS.md
 ```
 
-Three starting points are supported:
+Four starting points are supported:
+- **Existing private config repo (new device)**: if you already keep `devices.local.yaml` in a private Git repository from another machine, mention its repo URL so the agent clones and reuses your subscriptions and roles directly.
 - **Existing proxy client** (Clash Verge Rev, Mihomo Party, provider-supplied clients, OpenClash): the agent inspects existing configs and subscription metadata to migrate providers, custom headers, and local network exceptions.
 - **Existing local config or node file**: if you only have a static Clash YAML without a subscription URL, Mihomo's native `file` or `inline` provider works directly—no subscription converter needed.
 - **Starting fresh**: copy your Clash/Mihomo subscription URL from your provider's dashboard and provide it when prompted.
