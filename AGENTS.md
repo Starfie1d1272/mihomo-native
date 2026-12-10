@@ -46,7 +46,7 @@ Support all three starting points:
 Create or update a private `devices.local.yaml` **outside** this repository based on `devices.example.yaml`:
 - A single provider may serve both `automatic` and `manual` roles (`automatic: [provider-a]`, `manual: [provider-a]`, `reserve: []`)—remove unused example providers so Mihomo does not attempt to fetch placeholder URLs.
 - Providers used **only** for `manual` or `reserve` roles must keep `health-check.enable: false`.
-- Keep subscription URLs, credentials, controller secrets, personal network exceptions, and rendered `dist/*.yaml` out of git, and never print secrets/tokens in logs or reports.
+- Never commit subscription URLs, credentials, controller secrets, personal network exceptions, or rendered `dist/*.yaml` into this **public** repository, and never print secrets/tokens in logs or reports. (Personal device specs may live in a user-owned private config repository—see `deploy/multi-device.md`.)
 
 ### 3. Render and validate
 
@@ -91,6 +91,10 @@ Summarize:
 - **Multi-device reminder**: When shared configuration, private shared settings, or rendering logic changes, remind the user to regenerate and apply the configuration on other affected devices.
 
 Never include subscription URLs, tokens, or secrets in the summary.
+
+### Optional: Multi-device setup
+
+For users managing multiple devices, offer (after initial deployment succeeds) to keep their personal `devices.local.yaml` in a separate private Git repository—or reuse an existing private config repository—following `deploy/multi-device.md`. Do not create or push repositories without explicit user confirmation.
 
 ## Repository Maintenance
 

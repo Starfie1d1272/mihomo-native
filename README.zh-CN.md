@@ -145,6 +145,14 @@ npx skills add Starfie1d1272/mihomo-unified-config --skill mihomo -g
 
 首次通过 Agent 部署时，也可以让它顺手安装该 Skill（没有 Node.js 时可直接安装到当前 Agent 的用户级 Skill 目录）。Skill 不需要额外的后台服务，也不是 Mihomo 的运行依赖。
 
+## 多设备配置管理
+
+如果你在多台电脑或 OpenClash 路由器上使用本项目，可以将个人 `devices.local.yaml` 保存在独立的私有 Git 仓库中，与本项目的公共模板配合使用。
+
+这样可以集中维护订阅来源、默认出口和设备差异，并保留完整的版本历史与回滚能力。桌面端可以独立拉取并渲染更新，OpenClash 路由器则可由主力机集中渲染后上传；你也可以让 Agent 协助建立私有配置仓库并更新受影响的设备。
+
+完整目录结构、凭据处理选择与更新流程见 [`deploy/multi-device.md`](./deploy/multi-device.md)。
+
 ## 日常更新
 
 日常节点和规则更新由 Mihomo 自动完成，只有在修改公共模板或私有设备参数时才需要重新运行 `render.py`：

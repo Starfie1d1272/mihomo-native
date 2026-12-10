@@ -145,6 +145,14 @@ Then ask your agent naturally:
 
 If you deploy with an agent, you can also ask it to install the skill during setup (without requiring Node.js if your agent has its own skill directory). The skill requires no background service and is not a Mihomo runtime dependency.
 
+## Managing Multiple Devices
+
+If you use this setup across multiple desktops or OpenClash routers, keep your personal `devices.local.yaml` in a separate private Git repository alongside these shared public templates.
+
+This gives you version history and rollback for your subscriptions, preferred egress nodes, and device-specific settings. Desktops can pull and render updates independently, while OpenClash routers can receive rendered configs from a main machine. Your coding agent can also help set up the private repo and apply updates to affected devices.
+
+See [`deploy/multi-device.md`](./deploy/multi-device.md) for layout, secret-handling options, and update workflows.
+
 ## Day-to-Day Updates
 
 Routine node and ruleset updates happen automatically inside Mihomo—you only re-run `render.py` when changing templates or private device settings:

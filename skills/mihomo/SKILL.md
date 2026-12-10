@@ -44,6 +44,13 @@ Query the local Mihomo External Controller (`http://127.0.0.1:9090` by default o
    - In the local `mihomo-unified-config` checkout, pull updates if needed, re-render only the local target (`render.py --devices <private-spec> --target <device>`), validate with `mihomo -t -d <HomeDir> -f <config.yaml>`, apply, and reload or restart the service.
    - When shared configuration or rendering logic changed, remind the user to regenerate and apply the configuration on other affected devices.
 
+## Multi-Device Configuration
+
+- Locate the existing private configuration source (e.g. a private Git repo or local directory) and the public `mihomo-unified-config` checkout before syncing or updating.
+- Distinguish temporary controller selections (`PUT /proxies/...`) from persistent configuration changes in `devices.local.yaml`.
+- Pull, render, validate, and apply changes only to the affected targets (for OpenClash gateways, render on the main machine and upload rather than installing Git/Python on the router).
+- Report which devices were updated and which affected devices still need to apply the changes.
+
 ## Practical Pitfalls
 
 - **Under TUN, distinguish local TCP acceptance from end-to-end connectivity**: a fast TCP connect (`nc`) or ICMP reply (`ping`) alone does not prove upstream reachability, and Fake-IP DNS answers (`dig`) may not be real destination IPs. Correlate end-to-end application or TLS checks (`curl`, `openssl s_client`) with controller delay tests, DNS results, and live connection chains.
