@@ -34,10 +34,10 @@ Query the local Mihomo External Controller (`http://127.0.0.1:9090` by default o
    - `GET /providers/proxies` and `GET /providers/rules` to verify subscriptions and `.mrs` rulesets loaded cleanly.
    - `GET /rules` to inspect active routing rules.
    - `GET /proxies` (fetch the full JSON and look up group names locally to avoid URL-encoding errors on names containing `/`, spaces, CJK, or emoji such as `ChatGPT/Codex`).
-   - **Delay testing scope**:
-     - Global proxy or group: `GET /proxies/<urlencoded-name>/delay?url=...&timeout=5000`
-     - Group batch delay: `GET /group/<urlencoded-name>/delay?url=...&timeout=5000`
-     - Individual node inside a Proxy Provider: `GET /providers/proxies/<provider>/<urlencoded-node>/healthcheck` (provider-backed nodes may return `Resource not found` on `/proxies/<name>/delay`).
+   - **Delay testing scope** (URL-encode all path segments and pass `url` + `timeout` query parameters):
+     - Global proxy or group: `GET /proxies/<encoded-name>/delay?url=...&timeout=5000`
+     - Group batch delay: `GET /group/<encoded-name>/delay?url=...&timeout=5000`
+     - Individual node inside a Proxy Provider: `GET /providers/proxies/<encoded-provider>/<encoded-node>/healthcheck?url=...&timeout=5000` (provider-backed nodes may return `Resource not found` on `/proxies/<name>/delay`).
    - Switching a `select` group uses `PUT /proxies/<urlencoded-group>` with `{"name": "<node>"}` (`PATCH` returns `405`).
 3. **Egress, DNS & slow-download checks**:
    - Inspect the full connection chain in `GET /connections` (`rule` and `rulePayload` show why it routed there). For ordinary single-hop proxies, `chains[0]` identifies the dialed leaf node and `chains[-1]` is usually the outermost group (the leaf node name does not guarantee a specific public egress IP). Smart's `now` may only report `"Smart - Select"`.

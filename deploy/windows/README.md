@@ -21,8 +21,10 @@
 
    ```powershell
    cd C:\ProgramData\mihomo
-   .\mihomo.exe -t -d C:\ProgramData\mihomo -f C:\ProgramData\mihomo\config.yaml.new
-   Move-Item -Force .\config.yaml.new .\config.yaml
+   .\mihomo.exe -t -d C:\ProgramData\mihomo -f .\config.yaml.new
+   if ($LASTEXITCODE -eq 0) {
+       Move-Item -Force .\config.yaml.new .\config.yaml
+   }
    ```
 
 ## Start
@@ -40,7 +42,7 @@
 
 ## Update
 
-- **Config template updates**: pull the repo, re-run `render.py --target windows`, replace `C:\ProgramData\mihomo\config.yaml`, run `.\mihomo.exe -t`, then run `.\mihomo-winsw.exe restart`.
+- **Config template or private settings**: pull updates (`git pull --ff-only`), re-run `render.py --target windows`, follow the candidate validation and replacement steps above, then run `.\mihomo-winsw.exe restart`.
 - **Mihomo binary updates**: run `.\mihomo-winsw.exe stop`, replace `mihomo.exe`, then `.\mihomo-winsw.exe start`.
 
 ## Stop / Restart

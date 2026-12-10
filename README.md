@@ -107,12 +107,12 @@ Three starting points are supported:
 
 5. **Follow your platform guide to install, validate, and start the service**
 
-| Platform | Runtime | Deployment Guide | Verification Status |
-| --- | --- | --- | --- |
-| Linux | Native Mihomo + `systemd` | [`deploy/linux/README.md`](./deploy/linux/README.md) | Verified on CachyOS (existing systemd migration, MIPS TUN, 3 providers, 20 `.mrs` rulesets, fixed-egress ports, DNS, LAN/VPN, Zashboard); Steam/CUDA throughput, reboot, and IPv6 pending |
-| macOS | Native Mihomo + `launchd` (`dns-mode: native`) | [`deploy/macos/README.md`](./deploy/macos/README.md) | Config validated in CI; complete DNS/sleep checklist on device |
-| Windows | Native Mihomo + WinSW (v2.14.2+) | [`deploy/windows/README.md`](./deploy/windows/README.md) | Config validated in CI; live device testing pending |
-| OpenWrt Router | OpenClash (Smart core) | [`deploy/openclash/README.md`](./deploy/openclash/README.md) | Validate on router with installed Smart binary (`clash_meta -t`) |
+| Platform | Runtime | Deployment Guide |
+| --- | --- | --- |
+| Linux | Native Mihomo + `systemd` | [`deploy/linux/README.md`](./deploy/linux/README.md) |
+| macOS | Native Mihomo + `launchd` (`dns-mode: native`) | [`deploy/macos/README.md`](./deploy/macos/README.md) |
+| Windows | Native Mihomo + WinSW (v2.14.2+) | [`deploy/windows/README.md`](./deploy/windows/README.md) |
+| OpenWrt Router | OpenClash (Smart core) | [`deploy/openclash/README.md`](./deploy/openclash/README.md) |
 
 ## Managing Proxies (Zashboard)
 
@@ -128,7 +128,7 @@ For quick daily access, install it as a desktop web app (PWA): use Chrome/Edge *
 
 In addition to Zashboard, you can use Codex, Claude Code, Cursor, Gemini CLI, DSH, Hermes, or other coding agents to inspect and maintain your proxy setup from any workspace.
 
-The included Mihomo Skill (`skills/mihomo/SKILL.md`) covers service health, DNS and routing diagnostics, egress selection, hung long-connection recovery, and configuration updates (user-scope installation, discovery, and loading verified on DSH).
+The included Mihomo Skill (`skills/mihomo/SKILL.md`) covers service health, DNS and routing diagnostics, egress selection, hung long-connection recovery, and configuration updates.
 
 Install it at user scope so it is available across all your projects:
 

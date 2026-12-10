@@ -14,8 +14,8 @@
    ```bash
    sudo install -d -m 755 "/Library/Application Support/mihomo"
    sudo install -m 600 dist/macos.yaml "/Library/Application Support/mihomo/config.yaml.new"
-   sudo /usr/local/bin/mihomo -t -d "/Library/Application Support/mihomo" -f "/Library/Application Support/mihomo/config.yaml.new"
-   sudo mv -f "/Library/Application Support/mihomo/config.yaml.new" "/Library/Application Support/mihomo/config.yaml"
+   sudo /usr/local/bin/mihomo -t -d "/Library/Application Support/mihomo" -f "/Library/Application Support/mihomo/config.yaml.new" && \
+     sudo mv -f "/Library/Application Support/mihomo/config.yaml.new" "/Library/Application Support/mihomo/config.yaml"
    ```
 
 ## Start
@@ -38,7 +38,7 @@ sudo launchctl kickstart -k system/com.mihomo.daemon
 
 ## Update
 
-- **Config template updates**: pull the repo, re-run `render.py --target macos`, copy to `/Library/Application Support/mihomo/config.yaml`, run `mihomo -t`, then restart via `kickstart`.
+- **Config template or private settings**: pull updates (`git pull --ff-only`), re-run `render.py --target macos`, follow the candidate validation and replacement steps above, then restart via `sudo launchctl kickstart -k system/com.mihomo.daemon`.
 - **Mihomo binary updates**: upgrade via Homebrew or replace `/usr/local/bin/mihomo`, then restart via `kickstart`.
 
 ## Stop / Restart

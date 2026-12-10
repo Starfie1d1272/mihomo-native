@@ -15,8 +15,8 @@
    ```bash
    sudo cp -a /etc/mihomo/config.yaml /etc/mihomo/config.yaml.bak
    sudo install -m 600 dist/linux.yaml /etc/mihomo/config.yaml.new
-   sudo /usr/bin/mihomo -t -d /etc/mihomo -f /etc/mihomo/config.yaml.new
-   sudo mv -f /etc/mihomo/config.yaml.new /etc/mihomo/config.yaml
+   sudo /usr/bin/mihomo -t -d /etc/mihomo -f /etc/mihomo/config.yaml.new && \
+     sudo mv -f /etc/mihomo/config.yaml.new /etc/mihomo/config.yaml
    ```
 
 3. Restart the running service (`enable --now` does not reload an active service):
@@ -32,8 +32,8 @@
    ```bash
    sudo install -d -m 755 /etc/mihomo
    sudo install -m 600 dist/linux.yaml /etc/mihomo/config.yaml.new
-   sudo /usr/bin/mihomo -t -d /etc/mihomo -f /etc/mihomo/config.yaml.new
-   sudo mv -f /etc/mihomo/config.yaml.new /etc/mihomo/config.yaml
+   sudo /usr/bin/mihomo -t -d /etc/mihomo -f /etc/mihomo/config.yaml.new && \
+     sudo mv -f /etc/mihomo/config.yaml.new /etc/mihomo/config.yaml
    ```
 
 2. If your binary is not at `/usr/bin/mihomo`, update `ExecStart` in `deploy/linux/mihomo.service`, then install and start the unit:
@@ -57,7 +57,7 @@
 
 ## Update
 
-- **Config template or private settings**: pull updates (`git pull --ff-only`), re-run `render.py --target linux`, validate `config.yaml.new` with `mihomo -t -d /etc/mihomo`, replace `config.yaml`, then `sudo systemctl restart mihomo`.
+- **Config template or private settings**: pull updates (`git pull --ff-only`), re-run `render.py --target linux`, follow the candidate validation and replacement steps in Path A above, then run `sudo systemctl restart mihomo`.
 - **Mihomo binary**: upgrade via your package manager or replace the binary, then `sudo systemctl restart mihomo`.
 
 ## Stop / Restart

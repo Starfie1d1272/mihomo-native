@@ -107,12 +107,12 @@ https://raw.githubusercontent.com/Starfie1d1272/mihomo-unified-config/main/AGENT
 
 5. **按对应平台文档安装、校验并启动服务**
 
-| 平台 | 运行方式 | 部署指南 | 验证状态 |
-| --- | --- | --- | --- |
-| Linux | 原生 Mihomo + `systemd` | [`deploy/linux/README.md`](./deploy/linux/README.md) | 已在 CachyOS 完成实机迁移（原生服务、MIPS TUN、三家订阅、20 个 `.mrs`、固定出口、DNS、LAN/VPN、Zashboard）；下载吞吐、重启持久性与 IPv6 待验收 |
-| macOS | 原生 Mihomo + `launchd`（`dns-mode: native`） | [`deploy/macos/README.md`](./deploy/macos/README.md) | 配置已通过 CI 校验；请完成文档内 DNS/休眠验收清单 |
-| Windows | 原生 Mihomo + WinSW（v2.14.2+） | [`deploy/windows/README.md`](./deploy/windows/README.md) | 配置已通过 CI 校验；待实机验收 |
-| OpenWrt 路由器 | OpenClash（Smart 内核） | [`deploy/openclash/README.md`](./deploy/openclash/README.md) | 需在路由器上用本地 Smart 内核执行 `clash_meta -t` 验收 |
+| 平台 | 运行方式 | 部署指南 |
+| --- | --- | --- |
+| Linux | 原生 Mihomo + `systemd` | [`deploy/linux/README.md`](./deploy/linux/README.md) |
+| macOS | 原生 Mihomo + `launchd`（`dns-mode: native`） | [`deploy/macos/README.md`](./deploy/macos/README.md) |
+| Windows | 原生 Mihomo + WinSW（v2.14.2+） | [`deploy/windows/README.md`](./deploy/windows/README.md) |
+| OpenWrt 路由器 | OpenClash（Smart 内核） | [`deploy/openclash/README.md`](./deploy/openclash/README.md) |
 
 ## 管理代理（Zashboard）
 
@@ -128,7 +128,7 @@ Zashboard 由 Mihomo 通过 `external-ui-url` 自动下载并托管，无需单�
 
 除了 Zashboard，你也可以在任意开发项目中直接让 Codex、Claude Code、Cursor、Gemini CLI、DSH 或 Hermes 检查和维护本机代理。
 
-本项目内置了一个轻量的 Mihomo Skill（`skills/mihomo/SKILL.md`），覆盖服务健康检查、DNS 与路由诊断、AI 出口查询、长连接假死清理以及配置更新（已在 DSH 完成用户级安装、自动发现与加载验证）。
+本项目内置了一个轻量的 Mihomo Skill（`skills/mihomo/SKILL.md`），覆盖服务健康检查、DNS 与路由诊断、AI 出口查询、长连接假死清理以及配置更新。
 
 推荐安装到用户级环境，跨项目随时可用：
 
