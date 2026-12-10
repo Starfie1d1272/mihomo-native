@@ -254,7 +254,8 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
 
 
     def test_minimal_single_provider_and_pure_manual_modes(self) -> None:
-        # Minimal single automatic provider: 1 visible group (`国外流量`), 1 hidden group (`全网优选`), unused optional .mrs pruned
+        # Minimal single automatic provider: 1 visible group (`国外流量`), 1 hidden group (`全网优选`),
+        # core AI classification + conditional UDP guards preserved targeting `国外流量`, rule-providers kept intact
         single = copy.deepcopy(self.spec)
         single["providers"] = {"provider-a": single["providers"]["provider-a"]}
         single["roles"] = {"automatic": ["provider-a"], "manual": [], "reserve": []}
@@ -268,10 +269,14 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
         self.assertEqual([g["name"] for g in hidden], ["全网优选"])
         self.assertEqual(visible[0]["proxies"], ["全网优选", "DIRECT"])
         self.assertNotIn("use", visible[0])
-        for unused in ("openai", "anthropic", "youtube", "google", "ai-non-cn", "tiktok", "ads"):
-            self.assertNotIn(unused, cfg["rule-providers"])
-        for core_rp in ("private", "google-cn", "cn-domain", "cn-ip"):
-            self.assertIn(core_rp, cfg["rule-providers"])
+        rules = cfg["rules"]
+        for rs in ("openai", "google", "anthropic", "ai-non-cn"):
+            main_rule = f"RULE-SET,{rs},国外流量"
+            udp_guard = f"AND,((RULE-SET,{rs}),(NETWORK,UDP)),REJECT"
+            self.assertIn(main_rule, rules)
+            self.assertEqual(rules[rules.index(main_rule) + 1], udp_guard)
+        for rp in ("private", "google-cn", "cn-domain", "cn-ip", "openai", "anthropic", "youtube", "google", "ai-non-cn"):
+            self.assertIn(rp, cfg["rule-providers"])
 
         # Single-region HK provider
         single_hk = copy.deepcopy(single)
@@ -331,7 +336,7 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
         self.assertEqual(linux_cfg["listeners"][0]["port"], 20001)
         self.assertNotIn("RULE-SET,youtube,香港优选", linux_cfg["rules"])
 
-    def test_google_without_youtube_prevents_google_mrs_swallowing_youtube(self) -> None:
+    def test_google_without_youtube_prevents_google_mrs_swallowing_youtube_in_rules_and_dns(self) -> None:
         spec = copy.deepcopy(self.spec)
         spec["services"] = {"google": True}
         cfg = render.render_device("linux", spec)
@@ -341,14 +346,82 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
         self.assertIn("youtube", cfg["rule-providers"])
         self.assertIn("google", cfg["rule-providers"])
 
+        dns_keys = list(cfg["dns"]["nameserver-policy"].keys())
+        self.assertLess(dns_keys.index("rule-set:private"), dns_keys.index("rule-set:google-cn"))
+        self.assertLess(dns_keys.index("rule-set:google-cn"), dns_keys.index("rule-set:youtube"))
+        self.assertLess(dns_keys.index("rule-set:youtube"), dns_keys.index("rule-set:google"))
+        cn_bulk_key = next(k for k in dns_keys if k.startswith("rule-set:cn-domain"))
+        self.assertLess(dns_keys.index("rule-set:google"), dns_keys.index(cn_bulk_key))
+        self.assertEqual(
+            cfg["dns"]["nameserver-policy"]["rule-set:youtube"],
+            ["https://1.1.1.1/dns-query#国外流量", "https://1.0.0.1/dns-query#国外流量"],
+        )
+
     def test_macos_dns_override_preserved_and_meta_keys_stripped(self) -> None:
         cfg = self.rendered["macos"]
         policy = cfg["dns"]["nameserver-policy"]
         self.assertEqual(policy["rule-set:private"], ["dhcp://en0"])
         self.assertIn("rule-set:openai", policy)
+        dns_keys = list(policy.keys())
+        cn_bulk_key = next(k for k in dns_keys if k.startswith("rule-set:cn-domain"))
+        self.assertLess(dns_keys.index("rule-set:private"), dns_keys.index("rule-set:google-cn"))
+        self.assertLess(dns_keys.index("rule-set:google-cn"), dns_keys.index("rule-set:openai"))
+        self.assertLess(dns_keys.index("rule-set:openai"), dns_keys.index(cn_bulk_key))
         for name, rendered_cfg in self.rendered.items():
             for meta_key in render.DEVICE_META_KEYS:
                 self.assertNotIn(meta_key, rendered_cfg, f"{name}: meta key {meta_key} leaked")
+
+    def test_inline_provider_fixtures_unfiltered_service_group_and_dialer_proxy(self) -> None:
+        # 1. Pure-manual single non-region-named node (`My-VPS`) + independent `openai` service
+        vps_spec = copy.deepcopy(self.spec)
+        vps_spec["providers"] = {
+            "my-vps": {
+                "type": "inline",
+                "health-check": {"enable": False},
+                "payload": [
+                    {"name": "My-VPS", "type": "http", "server": "example.com", "port": 8080},
+                ],
+            }
+        }
+        vps_spec["roles"] = {"automatic": [], "manual": ["my-vps"], "reserve": []}
+        vps_spec["regions"] = []
+        vps_spec["services"] = {"openai": True}
+        vps_cfg = render.render_device("linux", vps_spec)
+        self.assertEqual([g for g in vps_cfg["proxy-groups"] if g.get("hidden", False)], [])
+        by_name = {g["name"]: g for g in vps_cfg["proxy-groups"]}
+        self.assertEqual(by_name["ChatGPT/Codex"]["use"], ["my-vps"])
+        self.assertNotIn("filter", by_name["ChatGPT/Codex"])
+        self.assertEqual(by_name["ChatGPT/Codex"]["empty-fallback"], "REJECT")
+        self.assertEqual(by_name["国外流量"]["empty-fallback"], "REJECT")
+
+        # 2. Native `dialer-proxy` chain on an inline landing node
+        chain_spec = copy.deepcopy(self.spec)
+        chain_spec["providers"]["landing"] = {
+            "type": "inline",
+            "health-check": {"enable": False},
+            "payload": [
+                {
+                    "name": "Landing-US",
+                    "type": "http",
+                    "server": "landing.example.com",
+                    "port": 8080,
+                    "dialer-proxy": "香港优选",
+                }
+            ],
+        }
+        chain_spec["roles"]["manual"] = ["provider-b", "landing"]
+        chain_cfg = render.render_device("linux", chain_spec)
+        self.assertEqual(
+            chain_cfg["proxy-providers"]["landing"]["payload"][0]["dialer-proxy"],
+            "香港优选",
+        )
+
+    def test_fixed_egress_port_collision_with_native_ports_rejected(self) -> None:
+        spec = copy.deepcopy(self.spec)
+        spec["devices"]["linux"]["mixed-port"] = 7890
+        spec["fixed-egress"] = [{"name": "固定出口-冲突", "port": 7890}]
+        with self.assertRaises(ValueError):
+            render.render_device("linux", spec)
 
     def test_extra_proxy_groups_appends_native_and_blocks_probe_leaks(self) -> None:
         ok_spec = copy.deepcopy(self.spec)
@@ -386,9 +459,9 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
             "tiktok": {"target": "日本优选"},
         }
         spec["fixed-egress"] = [
-            {"name": "固定出口-1", "port": 20001},
-            {"name": "固定出口-2", "port": 20081, "filter": "jp"},
-            {"name": "固定出口-3", "port": 20049, "filter": "us"},
+            {"name": "固定出口·美国", "port": 20001, "filter": "us"},
+            {"name": "固定出口·日本", "port": 20081, "filter": "jp"},
+            {"name": "固定出口·德国", "port": 20049, "filter": "de"},
         ]
         spec["devices"]["gateway-home"]["fixed-egress"] = []
         spec["devices"]["gateway-home"]["enable-ads-rule"] = True
@@ -398,7 +471,7 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
 
         self.assertEqual(
             [g["name"] for g in linux_cfg["proxy-groups"] if not g.get("hidden", False)],
-            ["国外流量", "Claude", "Google", "ChatGPT/Codex", "AI普通服务", "固定出口-1", "固定出口-2", "固定出口-3"],
+            ["国外流量", "Claude", "Google", "ChatGPT/Codex", "AI普通服务", "固定出口·美国", "固定出口·日本", "固定出口·德国"],
         )
         self.assertEqual(
             [g["name"] for g in gw_cfg["proxy-groups"] if not g.get("hidden", False)],
@@ -407,9 +480,12 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
         self.assertEqual(len([g for g in linux_cfg["proxy-groups"] if g.get("hidden", False)]), 7)
 
         by_name = {g["name"]: g for g in linux_cfg["proxy-groups"]}
-        self.assertNotIn("interval", by_name["ChatGPT自动"])
-        self.assertNotIn("interval", by_name["Google自动"])
+        self.assertEqual(by_name["ChatGPT自动"]["interval"], 300)
+        self.assertEqual(by_name["Google自动"]["interval"], 300)
         self.assertEqual(by_name["Claude"]["use"], ["provider-b"])
+        self.assertEqual(by_name["Claude"]["empty-fallback"], "REJECT")
+        self.assertNotIn("filter", by_name["Claude"])
+        self.assertEqual(by_name["固定出口·美国"]["empty-fallback"], "REJECT")
         self.assertEqual(len(linux_cfg["listeners"]), 3)
         self.assertNotIn("listeners", gw_cfg)
 
@@ -433,6 +509,10 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
             dns_policy["rule-set:youtube"],
             ["https://1.1.1.1/dns-query#香港优选", "https://1.0.0.1/dns-query#香港优选"],
         )
+        dns_keys = list(dns_policy.keys())
+        cn_bulk_key = next(k for k in dns_keys if k.startswith("rule-set:cn-domain"))
+        self.assertLess(dns_keys.index("rule-set:youtube"), dns_keys.index("rule-set:google"))
+        self.assertLess(dns_keys.index("rule-set:google"), dns_keys.index(cn_bulk_key))
 
 
 if __name__ == "__main__":

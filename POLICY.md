@@ -8,15 +8,15 @@
    - **供给层（Providers）**：表达客观节点来源（机场订阅、本地静态节点文件或内联节点），通过 `roles`（`automatic` / `manual` / `reserve`）解耦节点来源与业务角色；基础信息/失效提示过滤下沉至 Provider 级 `exclude-filter`。
    - **自动能力层（全部 `hidden: true`，仅在 `roles.automatic` 非空时生成）**：仅消费 `automatic` 角色池，面板不可见，避免视觉噪音。纯手动或单自建节点（`roles.automatic: []`）不生成任何隐藏自动组，`国外流量` 直接消费 `manual`（并设 `empty-fallback: REJECT`）。
    - **业务入口层（可见策略组，按需生成）**：始终包含 `国外流量`；按 `services`（如 `ai`、`claude`、`openai`、`google`、`ai-general`、`youtube`、`tiktok`）和 `fixed-egress`（可选独立出口组与本机回环监听端口）按需展开可见组，零个人偏好硬编码。
-2. **数据源、格式与规则优先级**：
+2. **数据源、格式与规则/DNS 统一顺序**：
    - 规则数据源：以官方 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat) 为唯一主数据源。
-   - 规则格式：统一采用 Mihomo 原生 `.mrs` 二进制规则集，并声明 `path-in-bundle` 支持 `BundleMRS.7z` 离线冷启动；未被引用的可选 `.mrs` 在渲染期自动裁剪。
-   - **业务分类与独立分组解耦**：始终保持 `google-cn -> DIRECT` 在 `youtube` / `google` 之前；若启用独立 `google` 分组但未单独配置 `youtube`，渲染器自动在 `google` 之前插入 `RULE-SET,youtube,国外流量`，防止 `google.mrs` 吞掉 YouTube 流量。
+   - 规则格式：统一采用 Mihomo 原生 `.mrs` 二进制规则集，并声明 `path-in-bundle` 支持 `BundleMRS.7z` 离线冷启动；完整保留公共 `rule-providers` 定义，确保用户通过 `extra-rules` 原生扩展引用时不会被误删。
+   - **业务分类与独立分组解耦**：即使在极简模式下（`services: {}`），仍保留基础 AI 分类与条件 UDP 守卫（默认指向 `国外流量`），并由单一有序绑定驱动 `rules` 与 `dns.nameserver-policy` 的顺序一致：`rule-set:private` → `rule-set:google-cn` → 业务规则/DNS 策略 → 国内大集合（`cn-domain` 等）。若启用独立 `google` 分组但未单独配置 `youtube`，渲染器自动在 `google` 之前插入 `youtube -> 国外流量`（含对应 DNS 策略），防止 `google.mrs` 吞掉 YouTube 流量。
    - 下载优化优先使用国区直连集合（`steam@cn`、`category-game-platforms-download@cn`、`nvidia@cn`、`microsoft@cn`、`apple-cn`）；广告拦截（`enable-ads-rule`）默认关闭，按需开启。
 3. **防探活泄露与真实探活调度语义**：
    - 仅承担 `manual` / `reserve` 角色（不同时属于 `automatic`）的按量或固定出口订阅，强制 `health-check.enable: false`。
    - 引用 `manual` / `reserve` 的 `select` 策略组严禁声明 `url` 或 `interval`；`extra-proxy-groups` 中的自动探活组同样受边界校验约束，禁止直接引用 `manual`/`reserve` 独享 Provider 或使用 `include-all` / `include-all-providers` 绕过。
-   - **Mihomo 探活周期语义（源码已核对）**：在 Mihomo 的 `RegisterHealthCheckTask` 中，Provider 自身若已配置周期 `health-check.interval`，`fallback` / `url-test` 组上的 `interval` 不会覆盖 Provider 已有周期（仅在 Provider 未设周期时生效）。因此，当 `automatic` 池已有周期健康检查时，渲染器不在 AI `fallback` 组上输出误导性的 `interval`；若 `automatic` 池未设周期，则补齐 `interval: 300`。
+   - **Mihomo 探活周期语义（源码已核对）**：在 Mihomo 的 `RegisterHealthCheckTask` 中，Provider 自身若已配置周期 `health-check.interval`，`fallback` / `url-test` 组上的 `interval` 不会覆盖 Provider 已有周期（仅在 Provider 未设周期时生效）。渲染器在 AI `fallback` 组上统一保留默认 `interval: 300`，直接复用内核原生语义而不在渲染器中增加额外分支。
 4. **出口约束分级路由**：
 
    | 约束类型 | 典型场景 | 推荐路由机制 |

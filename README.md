@@ -10,7 +10,7 @@
 
 **Agent-native · Skill-powered · Always-on** —— 一套面向 AI Agent 时代设计的 **Mihomo 运维技能（Skill）与跨平台原生常驻配置框架**。
 
-告别沉重的 Electron GUI、不可控的配置覆盖与黑盒报错：你可以只安装 **Mihomo Skill** 让 AI 安全运维你现有的 Clash Verge Rev / Clash Party / FlClash / OpenClash，也可以通过 [`AGENTS.md`](./AGENTS.md) 让 Coding Agent 一键部署轻量、白盒、开机自启的**原生 Mihomo 系统服务 + Zashboard**。
+告别臃肿的桌面代理 GUI、不可控的配置覆盖与黑盒报错：你可以只安装 **Mihomo Skill** 让 AI 安全运维你现有的 Clash Verge Rev / Clash Party / FlClash / OpenClash，也可以通过 [`AGENTS.md`](./AGENTS.md) 让 Coding Agent 一键部署轻量、白盒、开机自启的**原生 Mihomo 系统服务 + Zashboard**。
 
 ## 两个入口，按需选择
 
@@ -31,7 +31,11 @@ npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 
 ### 入口 B：原生常驻部署（Always-on 白盒服务）
 
-在 Claude Code / Codex / Gemini CLI / OpenCode 中直接指向本仓库的 [`AGENTS.md`](./AGENTS.md) 即可启动自动化部署或迁移流程：
+在仓库目录下打开 Claude Code / Codex / Gemini CLI / OpenCode，发送一句即可启动基于 [`AGENTS.md`](./AGENTS.md) 的自动化部署或迁移流程：
+
+```text
+帮我按这个仓库里的 AGENTS.md 为当前设备部署 Mihomo Native。
+```
 
 1. **自动盘点**：识别 OS/架构、现有客户端、本地节点缓存（不泄露密钥、不盲目全量测速）与网络例外。
 2. **推荐优先**：按你的真实节点库存给出默认合理组合（单机场极简、纯手动/自建节点、多机场 AI 分流、本地固定出口或 Smart 内核），不搞冗长问卷。
@@ -54,10 +58,10 @@ flowchart LR
 ## 为什么选择 Mihomo Native？
 
 - **按需极简，能力不减**：
-  - **单机场极简**：默认仅生成 1 个可见组 `国外流量` + `全网优选`，自动裁剪未使用的可选 `.mrs` 规则集。
+  - **单机场极简**：默认仅生成 1 个可见组 `国外流量` + `全网优选`，同时保留核心 AI 分类与条件 UDP 守卫。
   - **纯手动 / 自建节点**：`roles.automatic: []` 时零隐藏自动组、零后台探活，`国外流量` 直接选用你的节点。
   - **进阶按需开启**：随时在私有配置中启用按需 `regions` 地区优选、独立 `services`（合并 `ai` 或拆分 `claude` / `openai` / `google` / `ai-general` / `youtube` / `tiktok`）、条件 UDP 守卫、`fixed-egress` 本地回环固定出口、`extra-proxy-groups`、原生 `dialer-proxy` 链式落地与 `core: smart`。
-- **严格的零探活泄露边界**：按量计费或手动独享的 `manual` / `reserve` 订阅强制禁用健康检查，`render.py` 与单元测试静态拦截所有探活泄露与规则冲突。
+- **严格的零探活泄露边界**：按量计费或手动独享的 `manual` / `reserve` 订阅强制禁用健康检查，`render.py` 与单元测试静态拦截角色越界、端口冲突与直接探活泄露。
 - **双内核正交支持**：桌面默认官方稳定版 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases)（`core: standard`），网关默认 [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha)（`core: smart`），各设备均可单行切换（详见 [`deploy/core-selection.md`](./deploy/core-selection.md)）。
 - **无痛跨设备复用**：公共规则策略与个人订阅/私钥彻底物理隔离，支持将个人 `devices.local.yaml` 独立放入私有 Git 仓库同步多端（详见 [`deploy/multi-device.md`](./deploy/multi-device.md)）。
 

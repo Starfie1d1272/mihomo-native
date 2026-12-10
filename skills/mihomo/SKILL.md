@@ -22,7 +22,8 @@ Operational skill for diagnosing, controlling, and maintaining any Mihomo-based 
    - On **Clash Verge Rev**: if the External Controller is disabled or unreachable, ask the user to enable it in the GUI (`Settings -> Clash Settings -> External Controller`, bound to loopback with a secret/auth). Do **not** edit `verge.yaml` / `clash-verge.yaml` behind the GUI's back or launch a second core.
    - On **OpenClash**: remember OpenClash rewrites provider/ruleset paths and may inject DNS or Smart overrides at runtime—always inspect the router's generated runtime YAML alongside the Controller API.
 2. **Apply changes through the rightful layer**:
-   - Temporary switches, mode/TUN toggles, and connection resets -> **Controller API**.
+   - Temporary node switches, mode checks, and connection resets -> **Controller API**.
+   - TUN toggles and service lifecycle -> the active client's own supported interface (GUI or OpenClash) so client state stays synchronized.
    - Persistent profile/override changes -> the client's own UI, merge/script hook, or user-approved migration to `mihomo-native` (never overwrite GUI-generated runtime files).
 
 ## Track B: `mihomo-native` Deployments
@@ -54,7 +55,7 @@ Use this quick path as a baseline (adapt to the symptom—no need to run irrelev
 If **your own checks succeed while the user's apps still fail**, or if **config edits vanish after a restart**, **stop patching the current layer immediately** and check:
 1. **Active instance & ownership**: Which process actually owns the TUN interface, system proxy, or listening port? Is a legacy GUI, service, or second core competing?
 2. **Config regeneration**: Is Clash Verge Rev, OpenClash, or another manager regenerating the runtime YAML on restart?
-3. **Divergent execution view**: Are you inspecting the same environment as the user's failing app? Check shell proxy env vars (`HTTP_PROXY`/`ALL_PROXY`), user vs. root/SYSTEM context, and on **Windows**, MSIX/sandboxed AppData redirection (`Packages\<PFN>\LocalCache\Roaming` vs. real `%APPDATA%`).
+3. **Divergent execution view**: Are you inspecting the same environment as the user's failing app? Check shell proxy env vars (`HTTP_PROXY`/`ALL_PROXY`), user vs. root/SYSTEM context, and on **Windows**, MSIX/sandboxed AppData redirection (`Packages\<PFN>\LocalCache\Roaming` vs. real `%APPDATA%`). If the agent's filesystem view is uncertain, compare it against the user's normal native terminal; ask for this small check only when needed.
 
 ## Practical Pitfalls
 

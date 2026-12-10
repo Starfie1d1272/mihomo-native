@@ -10,7 +10,7 @@
 
 **Agent-native · Skill-powered · Always-on** — a **Mihomo operational Skill and cross-platform native service configuration framework** built for the AI Agent era.
 
-Skip bloated Electron GUIs, silent config overwrites, and black-box failures: install **Mihomo Skill** alone to let your AI agent safely operate Clash Verge Rev / Clash Party / FlClash / OpenClash, or use [`AGENTS.md`](./AGENTS.md) with your coding agent to deploy a clean, white-box, always-on **native Mihomo system service + Zashboard**.
+Skip bloated desktop proxy GUIs, silent config overwrites, and black-box failures: install **Mihomo Skill** alone to let your AI agent safely operate Clash Verge Rev / Clash Party / FlClash / OpenClash, or use [`AGENTS.md`](./AGENTS.md) with your coding agent to deploy a clean, white-box, always-on **native Mihomo system service + Zashboard**.
 
 ## Two Entry Points
 
@@ -31,7 +31,11 @@ npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 
 ### Entry B: Always-On Native Mihomo Deployment
 
-Point Claude Code, Codex, Gemini CLI, or OpenCode at [`AGENTS.md`](./AGENTS.md) in this repository to automate deployment or migration:
+Open Claude Code, Codex, Gemini CLI, or OpenCode inside this repository and start the [`AGENTS.md`](./AGENTS.md) workflow with one prompt:
+
+```text
+Use AGENTS.md in this repo to deploy Mihomo Native on this machine.
+```
 
 1. **Preflight**: Detect OS/arch, existing proxy clients, local provider caches (redacted, zero secret leakage, no blind all-node probing), and network exceptions.
 2. **Recommend first**: Propose a lean configuration tailored to your real inventory (minimal single-airport, pure-manual/self-hosted nodes, multi-provider AI isolation, optional fixed listeners, or Smart core) without turning into a questionnaire bot.
@@ -54,7 +58,7 @@ flowchart LR
 ## Key Capabilities
 
 - **Minimal by default, full power on demand**:
-  - **Single-airport minimal**: Renders a single visible group (`国外流量`) + `全网优选` and prunes unused optional `.mrs` rulesets automatically.
+  - **Single-airport minimal**: Renders a single visible group (`国外流量`) + `全网优选` while preserving core AI classification and conditional UDP guards.
   - **Pure-manual / self-hosted nodes**: Setting `roles.automatic: []` emits zero hidden auto groups and zero background probes; `国外流量` selects your nodes directly.
   - **Opt-in advanced features**: Enable `regions`, `services` (merged `ai` or split `claude` / `openai` / `google` / `ai-general` / `youtube` / `tiktok`), conditional AI UDP guards, `fixed-egress` loopback listeners, native `extra-proxy-groups`, native `dialer-proxy` chains, and `core: smart` whenever needed.
 - **Strict zero-probe boundary**: `manual` / `reserve`-only providers must keep `health-check.enable: false`, enforced statically by `render.py` and unit tests.
