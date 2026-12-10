@@ -1,4 +1,4 @@
-"""Behavioral contract tests for mihomo-unified-config."""
+"""Behavioral contract tests for mihomo-native."""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 # Core Selection Guide: Standard Mihomo vs. Mihomo Smart
 
-`mihomo-unified-config` supports both the official **Standard Mihomo** core and the **Mihomo Smart** core on desktops and OpenClash gateways. Both cores share the exact same routing rules (`.mrs`), DNS policy, fixed-egress groups, and Zashboard interface—only the **5 hidden region groups** change their selection strategy.
+`mihomo-native` supports both the official **Standard Mihomo** core and the **Mihomo Smart** core on desktops and OpenClash gateways. Both cores share the exact same routing rules (`.mrs`), DNS policy, fixed-egress groups, and Zashboard interface—only the **5 hidden region groups** change their selection strategy.
 
 ## Quick Comparison
 

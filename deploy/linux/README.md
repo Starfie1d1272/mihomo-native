@@ -71,11 +71,13 @@
 - **Config template or private settings**: pull updates (`git pull --ff-only`), re-run `render.py --devices <private-spec> --target linux`, follow the candidate validation and replacement steps in Path A above, then run `sudo systemctl restart mihomo`.
 - **Mihomo binary**: upgrade via your chosen core's channel (package manager or official releases for Standard; `Prerelease-Alpha` for Smart—do not overwrite a Smart setup with an official `release` package), then `sudo systemctl restart mihomo`.
 
-## Stop / Restart
+## Service Control
 
 ```bash
-sudo systemctl restart mihomo
+sudo systemctl start mihomo
 sudo systemctl stop mihomo
+sudo systemctl restart mihomo
+systemctl status mihomo
 ```
 
 ## Uninstall / Rollback

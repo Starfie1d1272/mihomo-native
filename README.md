@@ -1,23 +1,21 @@
-# mihomo-unified-config
+# Mihomo Native
 
-**A clean, maintainable Mihomo setup for developers.**
+**Always-on proxy. Native services. Agent-first.**
 
 [简体中文](./README.zh-CN.md) · [Architecture & Policy](./POLICY.md) · [Core Selection](./deploy/core-selection.md) · [Agent Guide (`AGENTS.md`)](./AGENTS.md) · [Ops Skill (`skills/mihomo/SKILL.md`)](./skills/mihomo/SKILL.md)
 
-Manage your proxy configuration like code, with shared routing policies across Linux, macOS, Windows, and OpenWrt.
+An out-of-the-box, always-on proxy setup built on [Mihomo](https://github.com/MetaCubeX/mihomo) for Linux, macOS, Windows, and OpenWrt routers—not an official MetaCubeX client or core fork, just clean native system services, intelligent routing, and Agent-assisted deployment.
 
-Run Mihomo natively on desktops, keep OpenClash on routers, and manage connections on demand with [Zashboard](https://github.com/Zephyruso/zashboard). Designed for everyday development, AI services, and practical traffic routing, with support for single or multiple providers.
+Domestic sites and downloads prefer direct connections while overseas traffic and AI services route automatically. Subscriptions and rulesets auto-update in the background, [Zashboard](https://github.com/Zephyruso/zashboard) opens on demand, and optional local shortcuts let you recover anytime without an active GUI client.
 
 ## Highlights
 
-- **Configuration as Code** — Shared routing rules live in readable, version-controlled YAML (`base.yaml`), separated from your private subscriptions and per-device overrides.
-- **Native execution, on-demand UI** — Mihomo runs as a system service (`systemd`, `launchd`, WinSW) and hosts Zashboard locally at `http://127.0.0.1:9090/ui/`. Closing the dashboard never interrupts the proxy service.
+- **Always-on intelligent routing** — Designed for 24/7 use: domestic traffic and CN download CDNs (Steam, NVIDIA, Microsoft, Apple) prefer `DIRECT`, while overseas sites and AI services route automatically with auto-updating subscriptions and `.mrs` rulesets.
+- **Agent-first, out of the box** — Let a local coding agent inspect your environment, migrate existing subscriptions, recommend a core, deploy native services, and handle ongoing diagnostics—no hand-writing complex YAML rules from scratch.
+- **Native services, on-demand UI** — Mihomo runs as a lightweight OS service (`systemd`, `launchd`, WinSW) and hosts Zashboard locally at `http://127.0.0.1:9090/ui/`. Closing the dashboard never stops your proxy.
 - **Choice of proxy core** — Desktops support both official **Standard Mihomo** (`url-test`) and **Mihomo Smart** (live-traffic adaptive selection) with the same rules, DNS, fixed-egress groups, and Zashboard UI.
-- **Shared routing policy** — Reuse the same rules across desktop clients and OpenClash gateways, deploying to each device on demand without maintaining diverging per-machine scripts.
-- **Developer-focused defaults** — Independent egress selection for Claude, ChatGPT/Codex, Google, and other AI services (with conditional UDP guards for non-UDP nodes), plus domestic-first routing for Steam, NVIDIA, Microsoft, and Apple CN downloads.
-- **Minimal UI** — **8 visible proxy groups** on desktops and **5** on gateways, combining automatic region selection with manual fixed-egress groups.
-- **Flexible providers** — Works with a single subscription, local node files (`file`/`inline`), or multiple providers separating automatic pools from manual-only pay-as-you-go subscriptions (which skip periodic health checks).
-- **Agent-friendly** — Let a local coding agent inspect your environment, recommend a suitable core and migration plan, verify live operation, and assist with ongoing diagnostics—or follow the complete manual path below.
+- **Configuration as Code** — Shared routing policies (`base.yaml`) stay separated from your private subscriptions and per-device overrides across desktops and OpenClash gateways, with clean version history and rollback.
+- **AI & multi-provider ready** — Independent egress selection for Claude, ChatGPT/Codex, Google, and other AI services (with conditional UDP guards), 8 visible desktop groups (5 on gateways), and support for single subscriptions, local node files (`file`/`inline`), or mixed automatic + manual-only pools.
 
 ## Choose Your Core
 
@@ -35,9 +33,9 @@ Both cores share the same routing rules, DNS policy, fixed-egress groups, and Za
 Send this prompt to Codex, Claude Code, Gemini CLI, Cursor, or any coding agent with local terminal access:
 
 ```text
-Read the following guide and help me deploy or migrate to mihomo-unified-config on this machine. Reuse my existing proxy config or subscriptions where possible, verify live operation, and keep a working rollback path.
+Read the following guide and help me deploy or migrate to mihomo-native on this machine. Reuse my existing proxy config or subscriptions where possible, verify live operation, and keep a working rollback path.
 
-https://raw.githubusercontent.com/Starfie1d1272/mihomo-unified-config/main/AGENTS.md
+https://raw.githubusercontent.com/Starfie1d1272/mihomo-native/main/AGENTS.md
 ```
 
 Four starting points are supported:
@@ -53,8 +51,8 @@ Four starting points are supported:
 1. **Clone the repository**
 
    ```bash
-   git clone https://github.com/Starfie1d1272/mihomo-unified-config.git
-   cd mihomo-unified-config
+   git clone https://github.com/Starfie1d1272/mihomo-native.git
+   cd mihomo-native
    ```
 
 2. **Create a virtual environment and install PyYAML** (avoids PEP 668 system Python errors)
@@ -143,6 +141,7 @@ Use Zashboard to switch nodes, change routing mode, or toggle TUN on the fly (ru
 - **Global / Direct mode**: temporarily bypasses ordinary routing rules for general traffic; fixed-egress listeners bound to specific proxy groups stay independent.
 - **Toggle TUN off**: stops transparent system proxying while keeping explicit local proxy listeners and Zashboard active.
 - **Stop or start Mihomo completely**: use your platform's system service manager (see your platform guide); stopping the service also stops local proxy ports and Zashboard.
+- **Optional local quick control**: after deployment, you can ask your agent to create a lightweight local shell command (such as `proxy on`, `proxy off`, `proxy restart`, `proxy status`—not a bundled CLI or background daemon) wrapping your OS service manager so you can stop or recover the proxy offline even if the network or an online agent is unavailable.
 
 ## Manage Your Proxy with an Agent
 
@@ -153,7 +152,7 @@ The included Mihomo Skill (`skills/mihomo/SKILL.md`) covers service health, DNS 
 Install it at user scope so it is available across all your projects:
 
 ```bash
-npx skills add Starfie1d1272/mihomo-unified-config --skill mihomo -g
+npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 ```
 
 Then ask your agent naturally:
@@ -161,7 +160,7 @@ Then ask your agent naturally:
 - Find out why GitHub Release downloads are slow.
 - Check whether Steam downloads are routed directly.
 - Diagnose my DNS and routing configuration.
-- Update my local `mihomo-unified-config` setup.
+- Update my local `mihomo-native` setup.
 
 If you deploy with an agent, you can also ask it to install the skill during setup (without requiring Node.js if your agent has its own skill directory). The skill requires no background service and is not a Mihomo runtime dependency. When sharing exported deployment logs, redact subscription URLs, proxy credentials, and controller secrets.
 

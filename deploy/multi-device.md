@@ -1,8 +1,8 @@
 # Managing Multiple Devices
 
-When running `mihomo-unified-config` across multiple desktops or OpenClash routers, keep the public templates and your personal settings in two separate repositories:
+When running `mihomo-native` across multiple desktops or OpenClash routers, keep the public templates and your personal settings in two separate repositories:
 
-- **Public upstream (`mihomo-unified-config`)**: shared rules, `.mrs` rulesets, `client.yaml`, `gateway.yaml`, `render.py`, and deployment guides.
+- **Public upstream (`mihomo-native`)**: shared rules, `.mrs` rulesets, `client.yaml`, `gateway.yaml`, `render.py`, and deployment guides.
 - **Private config repo (e.g. `mihomo-private`, or an existing private dotfiles/config repo)**: your `devices.local.yaml` with providers, preferred egress nodes, and per-device network exceptions.
 
 You do **not** need to fork the public repo or copy its templates into your private repo.
@@ -64,9 +64,9 @@ Because `base.yaml` enables `profile.store-selected: true`, Mihomo restores each
 Pull updates on the device when you want to apply changes (or ask your coding agent to sync your Mihomo config):
 
 ```bash
-cd ~/GitHub/mihomo-unified-config && git pull --ff-only
+cd ~/GitHub/mihomo-native && git pull --ff-only
 cd ~/GitHub/mihomo-private && git pull --ff-only
-cd ~/GitHub/mihomo-unified-config
+cd ~/GitHub/mihomo-native
 .venv/bin/python render.py --devices ../mihomo-private/devices.local.yaml --target linux
 ```
 

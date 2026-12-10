@@ -1,7 +1,7 @@
 <service>
   <id>mihomo</id>
   <name>Mihomo Proxy Core</name>
-  <description>Native Mihomo core service (mihomo-unified-config)</description>
+  <description>Native Mihomo core service (mihomo-native)</description>
   <executable>%BASE%\mihomo.exe</executable>
   <arguments>-d "%BASE%"</arguments>
   <startmode>Automatic</startmode>

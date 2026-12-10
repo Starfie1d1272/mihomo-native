@@ -25,7 +25,7 @@ Read the relevant files before making changes. Reuse `deploy/{platform}/README.m
 
 ### 1. Load repository knowledge & inspect the environment (Preflight)
 
-First locate an existing local checkout of `mihomo-unified-config`; if none exists, clone `https://github.com/Starfie1d1272/mihomo-unified-config.git` to a sensible workspace directory.
+First locate an existing local checkout of `mihomo-native`; if none exists, clone `https://github.com/Starfie1d1272/mihomo-native.git` to a sensible workspace directory.
 
 For **first-time deployment or migration**, read `skills/mihomo/SKILL.md`, `deploy/core-selection.md`, and `devices.example.yaml` into context before preflight and recommendations (for repo tasks, the in-repo `SKILL.md` takes precedence over any older global copy). For **routine updates or diagnostics**, load only the task-relevant files (typically `skills/mihomo/SKILL.md` plus the private spec or target platform guide).
 
@@ -62,7 +62,7 @@ Support all three starting points:
 
 Create or update `devices.local.yaml` **outside** this public repo based on `devices.example.yaml`:
 - Set `core: smart` or `core: standard` explicitly when overriding the platform default, and keep the installed binary aligned (`render.py` rejects conflicting `region-group-defaults.type` or Smart-only keys under `core: standard`).
-- Prefer extracting sensitive fields via a local script/tool rather than printing raw credentials into logs; keep private specs, backups, rendered files, and any temporary staging directories restricted (`0600`/`0700` on POSIX), and remove temporary copies containing credentials or provider caches after verification (while keeping the valid rollback backup and `cache.db`).
+- Prefer extracting sensitive fields via a local script/tool rather than printing raw credentials into logs; when checking whether existing subscriptions match a private repo, compare full URLs or digests locally and report only match status (never print credentials or partial hashes into context/logs). Keep private specs, backups, rendered files, and any temporary staging directories restricted (`0600`/`0700` on POSIX), and remove temporary copies containing credentials or provider caches after verification (while keeping the valid rollback backup and `cache.db`).
 - When migrating to a fresh HomeDir with a shared private repo, check whether shared `default-selected` differs from the user's previous client business-group selections; restore intended selections via the Controller API rather than copying `cache.db` across devices.
 - Single-provider setups can assign the same provider to `automatic` and `manual` (`reserve: []`) and remove unused example providers. Providers used **only** for `manual`/`reserve` must keep `health-check.enable: false`.
 - Never commit credentials, secrets, personal exceptions, or `dist/*.yaml` into this **public** repo (see `deploy/multi-device.md` for private config repos).
@@ -75,12 +75,13 @@ Create or update `devices.local.yaml` **outside** this public repo based on `dev
   - **All modes**: `BundleMRS.7z` (from `MetaCubeX/meta-rules-dat` releases), optional Zashboard static assets, and initial provider fetch capability/cache. HTTP rulesets without an explicit `path` use URL-hashed cache filenames—do not preseed guessed `rules/{name}.mrs` files, and missing bundle warnings are non-fatal once rulesets load cleanly.
   - **Smart + `prefer-asn: true`**: `{HomeDir}/ASN.mmdb` (otherwise auto-downloaded on init).
   - **Smart + `uselightgbm: true`**: `{HomeDir}/Model.bin` (otherwise auto-downloaded on init).
-- Validate the candidate config against the real HomeDir with the **target** binary (`{target-mihomo} -t -d {HomeDir} -f config.yaml.new`). Verify downloaded binary checksums before execution, and use normal `sudo`/Polkit/UAC prompts—never ask for passwordless `sudo`.
+- Validate the candidate config against the real HomeDir with the **target** binary (`{target-mihomo} -t -d {HomeDir} -f config.yaml.new`). Verify downloaded binary checksums before execution.
 - Do not run a second Mihomo instance on alternate ports while an existing TUN is active; follow render → validate → back up → replace → verify.
 
 ### 5. Deploy safely
 
 Follow `deploy/{platform}/README.md` (`linux`, `macos`, `windows`, or `openclash`) and `deploy/core-selection.md`:
+- **Execute authorized actions directly**: When capable, execute privileged steps directly via native OS authorization (`sudo`/Polkit, macOS `osascript ... with administrator privileges`, Windows UAC) using restricted staging directories—only ask the user to run commands manually when genuinely blocked by tool limitations. Never ask for admin passwords or passwordless `sudo`.
 - Keep binary, config, and service definition aligned: back up all three before switching cores, validate the candidate with the target binary, and follow the platform guide's install/isolation steps (preventing package managers from overwriting Smart).
 - Keep the deployed filename stable (`config.yaml`) so `cache.db` selections and Smart statistics persist across updates.
 - Reuse existing system services when migrating; restart active services rather than relying on `enable --now`.
@@ -105,7 +106,8 @@ Never claim untested behavior has been verified.
 
 Lead with the actual Zashboard URL and essential user next steps, then provide technical details:
 - **Zashboard & next steps**: Actual Zashboard URL (`http://127.0.0.1:9090/ui/` on desktop, or the router's configured controller URL on gateways). On first-time desktop setup, recommend installing it as a web app (PWA: Chrome/Edge "Install app" or macOS Safari "Add to Dock"), enabling **Auto upgrade UI** and **Check core update** while keeping **Auto upgrade core** off (core upgrades should follow the package manager or `deploy/core-selection.md`), avoiding launching any migrated legacy GUI client's TUN/system proxy concurrently, and verifying reboot auto-start.
-- **Bundled Skill**: Recommend installing `skills/mihomo/SKILL.md` at user scope for ongoing diagnostics (`npx skills add Starfie1d1272/mihomo-unified-config --skill mihomo -g`, or via the agent's native skill directory without Node.js); offer to install it if agreed. Keep the installed upstream Skill updateable—store machine-specific paths or service names in local agent memory/notes rather than editing the installed upstream copy.
+- **Bundled Skill**: Recommend installing `skills/mihomo/SKILL.md` at user scope for ongoing diagnostics (`npx skills add Starfie1d1272/mihomo-native --skill mihomo -g`, or via the agent's native skill directory without Node.js); offer to install it if agreed. Keep the installed upstream Skill updateable—store machine-specific paths or service names in local agent memory/notes rather than editing the installed upstream copy.
+- **Optional local quick control**: Offer to create a lightweight local shortcut (such as `proxy on` / `proxy off` / `proxy restart` / `proxy status`, or `mihomoctl`) tailored to the user's shell and OS service manager for offline recovery—never overwrite existing commands, alter boot auto-start, add passwordless elevation, or introduce a background daemon.
 - **Deployment summary**: Installed versions, target deployed, local checkout path, private config path, Mihomo HomeDir, service status, active config path, and Git commit SHA(s) for the public template (and private config repo if applicable).
 - **Verification & rollback**: Clearly separate verified checks from items still needing manual/reboot confirmation, and include stop/rollback commands.
 - **Multi-device reminder**: When shared configuration, private shared settings, or rendering logic changes, remind the user to regenerate and apply the configuration on other affected devices.

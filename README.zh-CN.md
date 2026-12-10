@@ -1,23 +1,21 @@
-# mihomo-unified-config
+# Mihomo Native
 
-**一套简洁、可维护的 Mihomo 配置，为开发者的日常网络而设计。**
+**全天候智能分流，原生后台运行，Agent 辅助管理。**
 
 [English](./README.md) · [设计文档 (`POLICY.md`)](./POLICY.md) · [内核选择指南](./deploy/core-selection.md) · [Agent 部署指引 (`AGENTS.md`)](./AGENTS.md) · [运维 Skill (`skills/mihomo/SKILL.md`)](./skills/mihomo/SKILL.md)
 
-在 Linux、macOS、Windows 和 OpenWrt 路由器上复用同一套分流策略，像管理代码一样管理、审查和迁移你的代理配置。
+一套开箱即用、为全天候常驻设计的跨平台 [Mihomo](https://github.com/MetaCubeX/mihomo) 代理方案，支持 Linux、macOS、Windows 原生系统服务与 OpenWrt 网关（独立部署与配置项目，非 MetaCubeX 官方客户端或内核分支）。
 
-桌面端原生运行 Mihomo 并由 [Zashboard](https://github.com/Zephyruso/zashboard) 按需管理，网关端保留 OpenClash。支持单订阅、多订阅及本地节点文件，并针对 AI 服务、软件开发和日常下载提供实用的默认分流。
+国内网站与国内下载优先直连，海外访问与 AI 服务自动分流；订阅与规则集后台自动更新，[Zashboard](https://github.com/Zephyruso/zashboard) 按需打开，让代理成为稳定安静的系统网络基础设施，而不是需要反复开关的常驻应用。
 
 ## 特性
 
-- **Configuration as Code** — 公共分流策略由清晰、可版本管理的 YAML（`base.yaml`）定义，与个人订阅和设备差异分离，方便审查、回滚与跨设备复用。
-- **原生运行，按需管理** — 桌面端由系统服务托管 Mihomo（`systemd` / `launchd` / WinSW），通过 Zashboard 管理节点和实时连接，无需常驻额外的桌面代理管理进程。
-- **自由选择代理内核** — 桌面端同时支持官方 **标准 Mihomo**（`url-test`）与 **Mihomo Smart**（基于真实连接质量的自适应选路），共享相同的规则、DNS、固定出口与 Zashboard 管理方式。
-- **跨设备复用** — 桌面端与 OpenClash 网关共享同一套分流策略，各设备按需渲染部署，不再维护多份互相漂移的手工覆写脚本。
-- **面向开发者的分流** — ChatGPT/Codex、Claude、Google 与其他 AI 服务支持独立出口选择（并为不支持 UDP 的节点提供条件 UDP 守卫），Steam、NVIDIA、Microsoft、Apple 等国内下载 CDN 优先直连。
-- **简洁的面板结构** — 桌面端 8 个可见策略组，网关端 5 个，兼顾自动优选与手动固定出口。
-- **灵活的订阅管理** — 支持单订阅、本地节点文件（`file`/`inline`）或多订阅组合，可将自动优选池与按量计费的手动专用订阅分开管理（手动专用订阅不参与定期测速）。
-- **Agent 友好** — 本地 Coding Agent 会先自动预检环境，结合现状推荐合适的内核与迁移方案，再执行部署、验证与日常排查；同时也提供完整可独立执行的手动部署指南。
+- **全天候智能分流** — 为 24 小时常驻使用设计：国内网站与 Steam、NVIDIA、Microsoft、Apple 等国内下载 CDN 优先直连，海外与 AI 服务自动分流，订阅与 `.mrs` 规则集后台自动更新。
+- **Agent 辅助，开箱即用** — 本地 Coding Agent 自动预检环境、迁移已有订阅、推荐合适内核并完成原生服务部署与日常诊断，无需从零手写复杂代理规则。
+- **原生服务，按需管理** — 桌面端由系统服务托管 Mihomo（`systemd` / `launchd` / WinSW），本地托管 Zashboard（`http://127.0.0.1:9090/ui/`），关闭面板不影响代理运行。
+- **自由选择代理内核** — 桌面端同时支持官方 **标准 Mihomo**（`url-test`）与 **Mihomo Smart**（基于真实连接质量的自适应选路），共享相同的规则、DNS、固定出口与面板体验。
+- **Configuration as Code** — 公共分流策略（`base.yaml`）与个人订阅和设备差异彻底分离，在多台桌面与 OpenClash 网关间统一维护、清晰审查与随时回滚。
+- **面向 AI 与多订阅场景** — ChatGPT/Codex、Claude、Google 与其他 AI 服务独立选路（含条件 UDP 守卫），桌面端 8 个可见策略组（网关 5 个），支持单订阅、本地节点文件（`file`/`inline`）或自动池 + 手动按量池组合。
 
 ## 自由选择代理内核
 
@@ -35,9 +33,9 @@
 把下面这段话发给 Codex、Claude Code、Gemini CLI、Cursor 或其他具有本地终端能力的 Agent：
 
 ```text
-请根据以下指引，帮我在当前设备上部署或迁移至 mihomo-unified-config，优先复用已有的代理配置和订阅，并验证实际运行情况，同时保留回滚路径。
+请根据以下指引，帮我在当前设备上部署或迁移至 mihomo-native，优先复用已有的代理配置和订阅，并验证实际运行情况，同时保留回滚路径。
 
-https://raw.githubusercontent.com/Starfie1d1272/mihomo-unified-config/main/AGENTS.md
+https://raw.githubusercontent.com/Starfie1d1272/mihomo-native/main/AGENTS.md
 ```
 
 支持四种起点：
@@ -53,8 +51,8 @@ https://raw.githubusercontent.com/Starfie1d1272/mihomo-unified-config/main/AGENT
 1. **克隆仓库**
 
    ```bash
-   git clone https://github.com/Starfie1d1272/mihomo-unified-config.git
-   cd mihomo-unified-config
+   git clone https://github.com/Starfie1d1272/mihomo-native.git
+   cd mihomo-native
    ```
 
 2. **创建虚拟环境并安装 PyYAML**（避免触发 PEP 668 系统 Python 限制）
@@ -143,6 +141,7 @@ Zashboard 由 Mihomo 通过 `external-ui-url` 自动下载并托管，无需单�
 - **全局 / 直连模式**：临时绕过普通分流规则；绑定独立策略组的固定出口监听器不受影响。
 - **关闭 TUN**：停止系统级透明代理，同时保留本机显式代理端口与 Zashboard 面板。
 - **完全启停 Mihomo**：使用对应平台的系统服务管理方式（见各平台部署指南）；停止服务会同时停止代理端口与面板。
+- **可选本地快捷控制**：部署完成后，可按需让 Agent 在本机创建一个轻量的快捷命令（例如 `proxy on` / `proxy off` / `proxy restart` / `proxy status`，非内置 CLI 或常驻进程），封装系统服务启停，在网络异常或在线 Agent 不可用时也能一键离线恢复。
 
 ## 使用 Agent 管理代理
 
@@ -153,7 +152,7 @@ Zashboard 由 Mihomo 通过 `external-ui-url` 自动下载并托管，无需单�
 推荐安装到用户级环境，跨项目随时可用：
 
 ```bash
-npx skills add Starfie1d1272/mihomo-unified-config --skill mihomo -g
+npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 ```
 
 安装后直接向 Agent 提问即可，例如：
@@ -161,7 +160,7 @@ npx skills add Starfie1d1272/mihomo-unified-config --skill mihomo -g
 - 为什么 GitHub Release 下载这么慢？
 - 看看 Steam 下载是否走了直连。
 - 检查当前 DNS 和分流规则是否正常。
-- 更新本机的 `mihomo-unified-config`。
+- 更新本机的 `mihomo-native`。
 
 首次通过 Agent 部署时，也可以让它顺手安装该 Skill（没有 Node.js 时可直接安装到当前 Agent 的用户级 Skill 目录）。Skill 不需要额外的后台服务，也不是 Mihomo 的运行依赖。如需对外分享导出的部署会话日志，记得先脱敏其中的订阅链接、代理凭据和 Controller secret。
 

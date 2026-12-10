@@ -55,11 +55,15 @@
 - **Config template or private settings**: pull updates (`git pull --ff-only`), re-run `render.py --devices <private-spec> --target windows`, follow the candidate validation and replacement steps above, then run `.\mihomo-winsw.exe restart`.
 - **Mihomo binary or core switch**: back up `config.yaml`, `mihomo.exe`, and `mihomo-winsw.xml`, stage the new binary (e.g. `mihomo.exe.new`) and validate `config.yaml.new` with it first, then run `.\mihomo-winsw.exe stop`, replace `mihomo.exe` and `config.yaml`, and run `.\mihomo-winsw.exe start`.
 
-## Stop / Restart
+## Service Control
+
+In an elevated PowerShell window (or using `.\mihomo-winsw.exe start|stop|restart|status` in `C:\ProgramData\mihomo`):
 
 ```powershell
-.\mihomo-winsw.exe restart
-.\mihomo-winsw.exe stop
+Start-Service mihomo
+Stop-Service mihomo
+Restart-Service mihomo
+Get-Service mihomo
 ```
 
 ## Uninstall / Rollback

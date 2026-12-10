@@ -1,19 +1,19 @@
 ---
 name: mihomo
-description: Deploy, inspect, troubleshoot, and update a native Mihomo or OpenClash setup managed by mihomo-unified-config. Use when checking proxy status, DNS resolution, rule matches, AI egress nodes, hung long connections, slow downloads, or updating local Mihomo configs.
+description: Deploy, inspect, troubleshoot, and update a native Mihomo or OpenClash setup managed by mihomo-native. Use when checking proxy status, DNS resolution, rule matches, AI egress nodes, hung long connections, slow downloads, or updating local Mihomo configs.
 ---
 
 # Mihomo Ops & Diagnostics
 
-Operational guide for inspecting, troubleshooting, and maintaining a local Mihomo or OpenClash installation managed by `mihomo-unified-config`.
+Operational guide for inspecting, troubleshooting, and maintaining a local Mihomo or OpenClash installation managed by `mihomo-native`.
 
 ## Project Resources
 
-- **Repository**: `https://github.com/Starfie1d1272/mihomo-unified-config`
-- **Deployment guide**: `https://github.com/Starfie1d1272/mihomo-unified-config/blob/main/AGENTS.md`
-- **Routing policy**: `https://github.com/Starfie1d1272/mihomo-unified-config/blob/main/POLICY.md`
+- **Repository**: `https://github.com/Starfie1d1272/mihomo-native`
+- **Deployment guide**: `https://github.com/Starfie1d1272/mihomo-native/blob/main/AGENTS.md`
+- **Routing policy**: `https://github.com/Starfie1d1272/mihomo-native/blob/main/POLICY.md`
 
-Locate the user's local checkout of `mihomo-unified-config` and private `devices.local.yaml` before updating—prefer local checkout files (including `skills/mihomo/SKILL.md` and `deploy/core-selection.md`) over an older global copy; if no local checkout exists, read `deploy/core-selection.md` from the repository URL above. If not installed yet, follow `AGENTS.md`.
+Locate the user's local checkout of `mihomo-native` and private `devices.local.yaml` before updating—prefer local checkout files (including `skills/mihomo/SKILL.md` and `deploy/core-selection.md`) over an older global copy; if no local checkout exists, read `deploy/core-selection.md` from the repository URL above. If not installed yet, follow `AGENTS.md`.
 
 ## Operating Principles
 
@@ -31,7 +31,7 @@ Query the user's configured Mihomo External Controller (`http://127.0.0.1:9090` 
    - Check the system service (`systemctl status mihomo` on Linux, `launchctl print system/com.mihomo.daemon` on macOS, `mihomo-winsw.exe status` on Windows, or OpenClash status on OpenWrt).
    - Query `GET /version` and `GET /configs` for core version and mode.
    - Runtime mode/TUN control via `PATCH /configs` (`{"mode":"rule"}` / `"global"` / `"direct"`, or `{"tun":{"enable":false}}`): runtime-only (does not rewrite YAML; reload/restart restores configured defaults). Fixed listeners bound to explicit proxy groups bypass ordinary mode selection, and disabling TUN keeps explicit listeners and the Controller active.
-   - Use the platform service manager to fully stop/start the core (stopping Mihomo also stops its hosted Controller/UI).
+   - Distinguish runtime switches from service-level recovery (`restart` or full `stop` + `start` via the platform guide's Service Control commands; stopping Mihomo also stops its hosted Controller/UI). Check live DNS, TUN, and residual system proxy state rather than blindly reinstalling or deleting `cache.db`.
 2. **Providers, rulesets & proxy groups**:
    - `GET /providers/proxies` and `GET /providers/rules` to verify subscriptions and `.mrs` rulesets loaded cleanly.
    - `GET /rules` to inspect active routing rules.
@@ -63,7 +63,7 @@ Query the user's configured Mihomo External Controller (`http://127.0.0.1:9090` 
 - **Live HomeDir validation cache lock**: running `<binary> -t -d <HomeDir>` while an active Mihomo service holds `cache.db` may log a cache-file open timeout. Check the exit status and initialization result; never delete `cache.db` to silence a validation-only warning.
 - **Zashboard / UI 404 recovery**: verify Controller reachability (`GET /version`), inspect `external-ui` and HomeDir, then call `POST /upgrade/ui` to download/refresh the UI (fall back to extracting official Zashboard `gh-pages` assets into `{HomeDir}/ui` if built-in fetch fails). UI updates generally do not require restarting the core.
 - **Fixed-egress verification**: test each fixed proxy listener with an HTTPS public-IP check matching the expected country (switch lookup endpoints if rate-limited); a working proxy listener does not by itself prove a specific local application is routed through it.
-- **Under TUN, distinguish local TCP acceptance from end-to-end connectivity**: a fast TCP connect (`nc`) or ICMP reply (`ping`) alone does not prove upstream reachability, and Fake-IP DNS answers (`dig`) may not be real destination IPs. Correlate end-to-end application or TLS checks (`curl`, `openssl s_client`) with controller delay tests, DNS results, and live connection chains.
+- **Under TUN, distinguish local TCP acceptance from end-to-end connectivity**: a fast TCP connect (`nc`) or ICMP reply (`ping`) alone does not prove upstream reachability, and Fake-IP DNS answers (`dig`) may not be real destination IPs. Correlate end-to-end application or TLS checks (`curl`, `openssl s_client`) with controller delay tests, DNS results, and live connection chains. After migration or restart, unmapped Fake-IP connections may reflect app-cached addresses—investigate if persistent or impacting traffic rather than dismissing all timeouts or wiping `cache.db`.
 - **Read `testUrl` and matching `extra` history carefully**: historical probe URLs can remain in `extra`. An empty `history` means no recorded samples for the current object (not proof of lifetime failure, and failed tests may still record `0` delay); check timestamps, `alive` state, and measured delays together.
 - **Account for Smart active probing & `policy-priority`**: Smart may actively probe real targets and penalize nodes on service-level errors (e.g. HTTP 429/451/Cloudflare challenges), and `policy-priority` can outweigh latency in some selection paths—inspect `/group/weights` and `/connections` rather than guessing from latency alone.
 - **Sample thoughtfully and respect metered providers**: avoid blaming a line or local config from a single timeout, do not run indiscriminate active delay tests across pay-as-you-go manual-only providers, and remember `curl` hitting a Cloudflare JS challenge (HTTP 403) does not necessarily mean browser access is broken—though not every 403 is a Cloudflare challenge.
