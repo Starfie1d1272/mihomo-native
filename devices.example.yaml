@@ -16,8 +16,9 @@
 #    Define your static landing proxy with `dialer-proxy: <group-or-node>` inside a `type: inline`
 #    or `type: file` provider — Mihomo handles chaining natively without extra renderer syntax.
 # 5. Per-device `core`:
-#    Omit to keep defaults (desktop: `standard`, gateway: `smart`), or set `core: smart` on desktops
-#    (requires the vernesong/mihomo Smart binary). See deploy/core-selection.md before switching.
+#    Write `core: standard` or `core: smart` explicitly based on your node inventory and preference
+#    (omitting `core` keeps backward-compatible fallbacks: `standard` on clients, `smart` on gateways).
+#    See deploy/core-selection.md before switching.
 
 providers:
   provider-a:
@@ -114,7 +115,7 @@ default-selected: {}
 devices:
   linux:
     kind: client
-    # Optional core selection: `standard` (default, MetaCubeX/mihomo + url-test) or `smart` (vernesong/mihomo).
+    # Core selection: `standard` (MetaCubeX/mihomo + url-test) or `smart` (vernesong/mihomo); fallback when omitted is `standard`.
     # core: smart
     # region-group-defaults:
     #   policy-priority: "IEPL:1.15"

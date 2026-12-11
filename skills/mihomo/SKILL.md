@@ -73,4 +73,4 @@ If **your own checks succeed while the user's apps still fail**, or if **config 
 
 ## Reporting
 
-Report concrete evidence (active owner/service status, core version, matched rule, active node/chain, DNS result). Mention Zashboard (`http://127.0.0.1:9090/ui/` on desktop) when visual switching or live connection inspection is helpful.
+Lead with the plain-language outcome and any immediate next step for the user, then place concrete technical evidence (active owner/service status, core version, matched rule, active node/chain, DNS result) in a separate block. Mention Zashboard (`http://127.0.0.1:9090/ui/` on desktop) when visual switching or live connection inspection is helpful.

@@ -40,9 +40,9 @@ npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 帮我用 https://github.com/Starfie1d1272/mihomo-native 里的 AGENTS.md 为当前设备部署或迁移到 Mihomo Native，优先复用我现有的订阅和配置。
 ```
 
-1. **自动盘点**：识别 OS/架构、现有客户端、本地节点缓存（脱敏处理，不盲目全量测速）与网络例外。
-2. **推荐优先**：按你的真实节点库存给出默认合理组合（单机场自动+手选、纯手动/自建节点、多机场 AI 分流、本地固定出口或 Smart 内核），不搞冗长问卷。
-3. **验证切换与离线恢复**：`mihomo -t` 校验后再原子替换，配置系统服务（`systemd` / `launchd` / WinSW / OpenClash）+ Zashboard，并由 Agent 生成本地离线控制命令与完整回滚路径。
+1. **自动盘点**：识别 OS/架构、现有客户端（含全部已保存订阅与自定义覆写）、本地节点缓存（脱敏处理，不盲目全量测速）与网络例外。
+2. **推荐优先**：按真实节点库存预选合理方案（内核选型、订阅角色、AI 分流或固定出口），在一次精简确认后自动完成剩余部署，不搞冗长问卷。
+3. **验证切换与离线恢复**：`mihomo -t` 校验后原子替换，配置系统服务（`systemd` / `launchd` / WinSW / OpenClash）+ Zashboard，交付面向日常使用的操作指引与本地离线恢复入口。
 
 ## 部署后的日常使用
 
@@ -72,7 +72,7 @@ flowchart LR
   - **纯手动 / 自建节点**：`roles.automatic: []` 时零隐藏自动组、零后台探活，`国外流量` 直接选用你的节点。
   - **进阶按需开启**：随时在私有配置中启用按需 `regions` 地区优选、独立 `services`（合并 `ai` 或拆分 `claude` / `openai` / `google` / `ai-general` / `youtube` / `tiktok`）、条件 UDP 守卫、`fixed-egress` 指定软件独立固定出口、`extra-proxy-groups`、原生 `dialer-proxy` 链式落地与 `core: smart`。
 - **严格的自动探活隔离**：按量计费或手动独享的 `manual` / `reserve` 订阅强制禁用健康检查，`render.py` 与单元测试静态拦截角色越界、端口冲突与直接探活泄露。
-- **双内核自由切换**：桌面默认官方稳定版 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases)（`core: standard`，延迟优选），网关默认 [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha)（`core: smart`，自适应选路），各设备均可单行切换（详见 [`deploy/core-selection.md`](./deploy/core-selection.md)）。
+- **双内核按需选用**：同时支持官方稳定版 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases)（`core: standard`，适合小规模/纯手选节点池或包管理器维护）与 [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha)（`core: smart`，适合多节点/多机场自适应选路），各设备按需单行切换（省略时渲染器仍保留客户端 `standard` / 网关 `smart` 的兼容兜底，详见 [`deploy/core-selection.md`](./deploy/core-selection.md)）。
 - **换机无痛复用**：公共规则策略与个人订阅/私钥彻底物理隔离，支持将个人 `devices.local.yaml` 独立放入私有 Git 仓库同步多端（详见 [`deploy/multi-device.md`](./deploy/multi-device.md)）。
 
 ## 手动部署与进阶文档
