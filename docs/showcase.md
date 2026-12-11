@@ -18,7 +18,7 @@
 npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 ```
 
-装完后，具备本机终端访问能力的 Coding Agent（Codex / Claude Code / dsh / Antigravity / OpenCode / pi 等）就学会了 Mihomo 的正确运维边界：优先走 Controller API，绝不绕过 GUI 强改运行态 YAML，也不会偷偷再起一个冲突内核。你可以直接用自然语言让它查出口、精准断开卡死的 Claude/ChatGPT 长连接、排查 DNS 与规则命中。
+装完后，具备本机终端访问能力的 Coding Agent（Codex / Claude Code / dsh / Antigravity / OpenCode / pi 等）就学会了 Mihomo 的正确运维边界：优先走 Controller API，约束 Agent 不绕过 GUI 强改运行态 YAML，也不会偷偷再起一个冲突内核。你可以直接用自然语言让它查出口、精准断开卡死的 Claude/ChatGPT 长连接、排查 DNS 与规则命中。
 
 如果你想彻底告别常驻桌面托盘，让代理开机自启、后台静默运行、和 Agent 共享同一套透明环境，直接把下面这句话发给你的 Coding Agent 即可：
 
@@ -68,7 +68,7 @@ Agent 会自动盘点你现有的订阅和覆写规则，先给出推荐方案�
 
 1. **安装 Skill 时看到两个安全/权限提示属于正常现象**
    - 装 Skill 时，部分平台或安全扫描会提示两类权限：**① 需要本机终端与脚本执行权限**（`snapshot.py` / `probe.py` 要访问本地 `127.0.0.1` 的 Mihomo Controller API）；**② 会读取本地代理配置文件中的控制器地址与密钥**（用于本地接口鉴权）。
-   - 这两项都是排障的必要前提。所有脚本均为纯 Python 标准库、完全开源可读，**只在本地与 `127.0.0.1` 通信，不上传任何配置或订阅**，且代码和测试中强制禁止把密钥输出到终端、日志或 AI 上下文。同时三端部署都采用「机主只读 ACL + 系统写权限」模型，日常诊断无需动不动 `sudo` 或管理员提权。
+   - 这两项都是排障的必要前提。所有脚本均为纯 Python 标准库、完全开源可读：日常只读快照只与本地 Controller API 通信；主动做节点质量探测时，才会请求指定的 IP 回显与第三方情报接口，**不上传任何订阅链接、控制器密钥或配置文件**，且代码和测试中强制禁止把密钥输出到终端、日志或 AI 上下文。同时三端部署都采用「机主只读 ACL + 系统写权限」模型，日常诊断无需动不动 `sudo` 或管理员提权。
 2. **建议让 Agent 顺手配一个本地启停别名（`proxy on/off`）**
    - 去掉桌面托盘图标后，如果遇到代理或 DNS 出问题、甚至网络异常连不上 AI，最省心的解法就是直接用本地命令关掉再重开或一键回滚。部署完成后顺口让 Agent 帮你配好 `proxy on / off / restart / status`（或 `vpn on / off`）命令行别名或桌面快捷方式，随时 1 秒恢复。
 3. **自动部署需要带终端权限的 Coding Agent**
