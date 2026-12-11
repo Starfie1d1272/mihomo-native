@@ -24,7 +24,7 @@ Never switch the user's daily main proxy groups (`国外流量`, `全网优选`,
 
 ### Stage 1: Identify Public Exit IPs Over an Isolated Channel
 
-- **Physical prerequisite**: Batch node switching requires a **verified isolated `Selector` group paired with its own loopback `listener` port** in the active Mihomo config (`probe.py egress` verifies both `Selector` type and `listener.port <-> listener.proxy` binding before switching, and performs best-effort restoration + state verification on exit). If no isolated listener exists, use `probe.py egress --current-only` or stop and ask the user.
+- **Physical prerequisite**: Batch node switching requires a **verified isolated `Selector` group paired with its own loopback HTTP `listener` port** in the active Mihomo config (`probe.py egress` verifies `Selector` type, loopback HTTP host, `listener.port <-> listener.proxy` binding, and a restorable `now` selection before switching; it also excludes nested groups, disables redirects on explicit proxy requests, and performs best-effort restore + state verification on exit). Confirm that `--config` points to the **currently running** config and that the test group is idle (not carrying active user traffic). If no isolated listener exists, use `probe.py egress --current-only` or stop and ask the user.
 - Run a small 2–3 node preflight first (`--limit 3`), saving full JSON to a private temp file:
   ```bash
   python3 scripts/probe.py egress \

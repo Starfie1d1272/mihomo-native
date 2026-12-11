@@ -138,6 +138,12 @@ class SkillScriptsTests(unittest.TestCase):
             )
             self.assertEqual(rc_mismatch, 2)
 
+            # Non-loopback proxy host -> refused even if port matches listener
+            rc_remote = probe.main(
+                ["egress", "--group", "AI固定", "--proxy", "http://remote.invalid:20001", "--config", str(cfg)]
+            )
+            self.assertEqual(rc_remote, 2)
+
             # Non-Selector group -> refused
             class SmartHandler(BaseHTTPRequestHandler):
                 def log_message(self, *_args):
@@ -168,27 +174,78 @@ class SkillScriptsTests(unittest.TestCase):
                 )
                 self.assertEqual(rc_non_sel, 2)
 
-    def test_probe_strict_proxy_ignores_no_proxy_env(self):
-        received: list[str] = []
+            # Missing/invalid original_node (`now`) -> refused before switching
+            class MissingNowHandler(BaseHTTPRequestHandler):
+                def log_message(self, *_args):
+                    pass
 
-        class MockProxyHandler(BaseHTTPRequestHandler):
+                def do_GET(self):
+                    body = json.dumps(
+                        {"proxies": {"AI固定": {"type": "Selector", "now": "", "all": ["A"]}}}
+                    ).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(body)
+
+            with _MockServer(MissingNowHandler) as srv:
+                rc_missing_now = probe.main(
+                    [
+                        "egress",
+                        "--group",
+                        "AI固定",
+                        "--proxy",
+                        f"http://{LOOPBACK}:20001",
+                        "--controller",
+                        srv.url,
+                        "--config",
+                        str(cfg),
+                    ]
+                )
+                self.assertEqual(rc_missing_now, 2)
+
+    def test_probe_strict_proxy_ignores_no_proxy_and_blocks_redirect_bypass(self):
+        received: list[str] = []
+        direct_hits: list[str] = []
+
+        class DirectTargetHandler(BaseHTTPRequestHandler):
             def log_message(self, *_args):
                 pass
 
             def do_GET(self):
-                received.append(self.path)
-                body = json.dumps({"ip": "1.1.1.1"}).encode("utf-8")
+                direct_hits.append(self.path)
                 self.send_response(200)
-                self.send_header("Content-Type", "application/json")
                 self.end_headers()
-                self.wfile.write(body)
+                self.wfile.write(b'{"ip": "9.9.9.9"}')
 
-        with _MockServer(MockProxyHandler) as proxy_srv:
-            with mock.patch.dict(os.environ, {"NO_PROXY": "", "no_proxy": ""}):
-                res = probe._http_get_full("http://example.invalid/ip", proxy_srv.url, 5.0, "test-ua")
+        with _MockServer(DirectTargetHandler) as direct_srv:
+            class MockProxyHandler(BaseHTTPRequestHandler):
+                def log_message(self, *_args):
+                    pass
+
+                def do_GET(self):
+                    received.append(self.path)
+                    if self.path.endswith("/redirect"):
+                        self.send_response(302)
+                        self.send_header("Location", f"{direct_srv.url}/leaked")
+                        self.end_headers()
+                        return
+                    body = json.dumps({"ip": "1.1.1.1"}).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(body)
+
+            with _MockServer(MockProxyHandler) as proxy_srv:
+                with mock.patch.dict(os.environ, {"NO_PROXY": "*", "no_proxy": "*"}):
+                    res = probe._http_get_full("http://example.invalid/ip", proxy_srv.url, 5.0, "test-ua")
+                    redir = probe._http_get_full("http://example.invalid/redirect", proxy_srv.url, 5.0, "test-ua")
         self.assertTrue(res["ok"])
         self.assertEqual(res["data"]["ip"], "1.1.1.1")
-        self.assertEqual(received, ["http://example.invalid/ip"])
+        self.assertEqual(received, ["http://example.invalid/ip", "http://example.invalid/redirect"])
+        self.assertFalse(redir["ok"])
+        self.assertEqual(redir["status"], 302)
+        self.assertEqual(direct_hits, [])
 
     def test_probe_egress_verifies_restore_nonzero_on_failure_and_filters_public_ips(self):
         group_name = "固定出口 AI/测试"
@@ -208,8 +265,9 @@ class SkillScriptsTests(unittest.TestCase):
                                 group_name: {
                                     "type": "Selector",
                                     "now": state["now"],
-                                    "all": ["Node-A", "Node-B", "Node-Priv", "Node-Fail"],
-                                }
+                                    "all": ["Node-Orig", "NestedGroup", "Node-A", "Node-B", "Node-Priv", "Node-Fail"],
+                                },
+                                "NestedGroup": {"type": "Smart", "now": "Smart - Select", "all": ["Node-A"]},
                             }
                         }
                     ).encode("utf-8")
@@ -276,6 +334,7 @@ class SkillScriptsTests(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 self.assertTrue(result["restored"])
                 self.assertEqual(state["now"], "Node-Orig")
+                self.assertNotIn("NestedGroup", switched)
                 # Private IP (192.168.1.1) and failed HTTP 500 (8.8.8.8) excluded
                 self.assertEqual(result["unique_ips"], [{"ip": "1.1.1.1", "count": 2, "nodes": ["Node-A", "Node-B"]}])
 

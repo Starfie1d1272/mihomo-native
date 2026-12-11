@@ -31,6 +31,8 @@ PROTECTED_MAIN_GROUPS = {
     "direct",
     "reject",
 }
+GROUP_TYPES = {"Selector", "URLTest", "Fallback", "LoadBalance", "Smart", "Relay"}
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 DEFAULT_EGRESS_URL = "https://api.ipquery.io/?format=json"
 DEFAULT_UA = "mihomo-skill-probe/1.0"
@@ -109,7 +111,10 @@ def _http_get_full(
         if not parsed_proxy.scheme or not parsed_proxy.netloc:
             raise ValueError(f"Invalid proxy URL: {proxy_url}")
         req.set_proxy(parsed_proxy.netloc, parsed_proxy.scheme)
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}),
+            _common._NoRedirectHandler(),
+        )
     else:
         opener = urllib.request.build_opener()
 
@@ -155,9 +160,16 @@ def _deduplicate_public_ips(records: list[dict[str, Any]]) -> list[dict[str, Any
 
 def _verify_isolated_listener(proxy_url: str, group: str, listeners: list[dict[str, Any]]) -> None:
     parsed = urllib.parse.urlsplit(proxy_url)
+    if parsed.scheme != "http":
+        raise ValueError(f"Batch egress probing requires a local HTTP proxy URL, got: {_redact_url_template(proxy_url)}")
+    if (parsed.hostname or "").lower() not in LOOPBACK_HOSTS:
+        raise ValueError(
+            f"Batch egress probing requires a loopback proxy host ({', '.join(sorted(LOOPBACK_HOSTS))}), "
+            f"got: {parsed.hostname!r}"
+        )
     port = parsed.port
     if not port:
-        raise ValueError(f"Proxy URL must specify an explicit port: {proxy_url}")
+        raise ValueError(f"Proxy URL must specify an explicit port: {_redact_url_template(proxy_url)}")
     matched = [
         item for item in listeners
         if item.get("port") == port and item.get("proxy") == group
@@ -181,7 +193,7 @@ def exec_egress(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
             exit_ip = _extract_public_ip(res.get("raw_preview", ""), res.get("data")) if res["ok"] else None
             records.append(
                 {
-                    "proxy": proxy_url,
+                    "proxy": _redact_url_template(proxy_url),
                     "ok": bool(res["ok"] and exit_ip),
                     "status": res["status"],
                     "elapsed_ms": res["elapsed_ms"],
@@ -215,7 +227,8 @@ def exec_egress(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
     if status != 200 or not isinstance(proxies_data, dict):
         raise ValueError(f"Failed to read /proxies from {base_url}: {err or f'HTTP {status}'}")
 
-    group_info = (proxies_data.get("proxies") or {}).get(args.group)
+    all_proxies = proxies_data.get("proxies") or {}
+    group_info = all_proxies.get(args.group)
     if not isinstance(group_info, dict):
         raise ValueError(f"Group '{args.group}' not found on controller {base_url}")
     if group_info.get("type") != "Selector":
@@ -226,11 +239,21 @@ def exec_egress(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
 
     original_node = group_info.get("now")
     all_nodes: list[str] = list(group_info.get("all") or [])
+    if not original_node or original_node not in all_nodes:
+        raise ValueError(
+            f"Group '{args.group}' has no restorable current selection ('now': {original_node!r}); "
+            "refusing batch switching."
+        )
+    leaf_nodes = [
+        n for n in all_nodes
+        if n not in {"DIRECT", "REJECT"}
+        and (all_proxies.get(n) or {}).get("type") not in GROUP_TYPES
+    ]
     if args.nodes:
         requested = [n.strip() for n in args.nodes.split(",") if n.strip()]
-        target_nodes = [n for n in requested if n in all_nodes]
+        target_nodes = [n for n in requested if n in leaf_nodes]
     else:
-        target_nodes = [n for n in all_nodes if n not in {"DIRECT", "REJECT"}]
+        target_nodes = leaf_nodes
 
     if args.match:
         pattern = re.compile(args.match)
@@ -313,11 +336,11 @@ def exec_egress(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
             signal.signal(signal.SIGINT, prev_int)
             signal.signal(signal.SIGTERM, prev_term)
 
-    exit_code = 0 if (restored or not original_node) else 1
+    exit_code = 0 if restored else 1
     return {
         "mode": "isolated_group_egress",
         "group": args.group,
-        "proxy": proxy_url,
+        "proxy": _redact_url_template(proxy_url),
         "url": _redact_url_template(args.url),
         "original_node": original_node,
         "restored": restored,
@@ -396,7 +419,7 @@ def exec_query(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
 
     return {
         "mode": "direct_ip_query",
-        "network_path": f"explicit_proxy({args.proxy})" if args.proxy else "system_default",
+        "network_path": f"explicit_proxy({_redact_url_template(args.proxy)})" if args.proxy else "system_default",
         "endpoints": [{"name": name, "template": _redact_url_template(tmpl)} for name, tmpl in endpoints],
         "ip_count": len(ips),
         "coverage": coverage,

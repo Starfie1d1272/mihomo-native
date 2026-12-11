@@ -173,15 +173,15 @@ def controller_request(
 
 
 def write_json_output(data: dict[str, Any], out_path: str | None) -> None:
-    rendered = json.dumps(data, ensure_ascii=False, indent=2)
+    rendered = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
     if not out_path:
-        print(rendered)
+        print(rendered, end="")
         return
     target = Path(out_path).expanduser()
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(rendered + "\n", encoding="utf-8")
     if os.name == "posix":
-        try:
-            os.chmod(target, 0o600)
-        except OSError:
-            pass
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(rendered)
+    else:
+        target.write_text(rendered, encoding="utf-8")
