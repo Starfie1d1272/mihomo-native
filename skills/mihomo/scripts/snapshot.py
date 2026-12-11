@@ -36,15 +36,44 @@ def _summarize_groups(proxies_payload: dict[str, Any], include_nodes: bool) -> l
     return groups
 
 
-def _summarize_providers(providers_payload: dict[str, Any]) -> list[dict[str, Any]]:
+def _extract_provider_node(proxy: dict[str, Any]) -> dict[str, Any]:
+    history = proxy.get("history")
+    last_delay_ms = None
+    if isinstance(history, list) and history and isinstance(history[-1], dict):
+        last_delay_ms = history[-1].get("delay")
+    entry: dict[str, Any] = {
+        "name": proxy.get("name"),
+        "type": proxy.get("type"),
+        "alive": proxy.get("alive"),
+        "last_delay_ms": last_delay_ms,
+    }
+    extra = proxy.get("extra")
+    if isinstance(extra, dict) and extra:
+        extra_delays: dict[str, Any] = {}
+        for test_url, meta in extra.items():
+            if not isinstance(meta, dict):
+                continue
+            eh = meta.get("history")
+            if isinstance(eh, list) and eh and isinstance(eh[-1], dict):
+                extra_delays[str(test_url)] = eh[-1].get("delay")
+        if extra_delays:
+            entry["cached_url_delays_ms"] = extra_delays
+    return entry
+
+
+def _summarize_providers(providers_payload: dict[str, Any], include_nodes: bool = False) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for name, info in (providers_payload.get("providers") or {}).items():
         if not isinstance(info, dict) or name == "default":
             continue
+        vehicle_type = info.get("vehicleType")
+        is_internal = vehicle_type == "Compatible"
+        proxies = info.get("proxies") or []
         entry: dict[str, Any] = {
             "name": name,
-            "vehicle_type": info.get("vehicleType"),
-            "proxy_count": len(info.get("proxies") or []),
+            "vehicle_type": vehicle_type,
+            "is_internal": is_internal,
+            "proxy_count": len(proxies),
             "updated_at": info.get("updatedAt"),
         }
         sub = info.get("subscriptionInfo")
@@ -52,9 +81,26 @@ def _summarize_providers(providers_payload: dict[str, Any]) -> list[dict[str, An
             entry["subscription_info"] = {
                 k: sub.get(k) for k in ("Upload", "Download", "Total", "Expire") if k in sub
             }
+        if include_nodes and not is_internal:
+            entry["nodes"] = [_extract_provider_node(p) for p in proxies if isinstance(p, dict)]
         out.append(entry)
-    out.sort(key=lambda item: item["name"])
+    out.sort(key=lambda item: (item["is_internal"], item["name"]))
     return out
+
+
+def _normalize_smart_weights(weights_payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    raw = weights_payload
+    if set(raw.keys()) == {"weights"} and isinstance(raw.get("weights"), dict):
+        raw = raw["weights"]
+    normalized: dict[str, dict[str, Any]] = {}
+    for group_name, node_map in raw.items():
+        if not isinstance(node_map, dict):
+            normalized[str(group_name)] = {}
+            continue
+        normalized[str(group_name)] = {
+            str(node_name): weight for node_name, weight in node_map.items() if weight is not None
+        }
+    return normalized
 
 
 def _summarize_connections(conn_payload: dict[str, Any]) -> dict[str, Any]:
@@ -83,15 +129,21 @@ def _summarize_rules(rules_payload: dict[str, Any]) -> dict[str, Any]:
     rules = rules_payload.get("rules") or []
     type_counts: Counter[str] = Counter()
     target_counts: Counter[str] = Counter()
+    compact_rules: list[str] = []
     for rule in rules:
         if not isinstance(rule, dict):
             continue
-        type_counts[str(rule.get("type") or "UNKNOWN")] += 1
-        target_counts[str(rule.get("proxy") or "UNKNOWN")] += 1
+        r_type = str(rule.get("type") or "UNKNOWN")
+        r_payload = str(rule.get("payload") or "")
+        r_proxy = str(rule.get("proxy") or "UNKNOWN")
+        type_counts[r_type] += 1
+        target_counts[r_proxy] += 1
+        compact_rules.append(f"{r_type},{r_payload},{r_proxy}" if r_payload else f"{r_type},{r_proxy}")
     return {
         "total": len(rules),
         "by_type": dict(type_counts.most_common()),
         "top_targets": [{"target": k, "count": v} for k, v in target_counts.most_common(15)],
+        "rules": compact_rules,
     }
 
 
@@ -160,7 +212,7 @@ def collect_snapshot(
         elif isinstance(w_data, dict):
             smart_weights = {
                 "note": "Raw Smart selection preference weights, NOT verified traffic share or byte percentages.",
-                "weights": w_data,
+                "weights": _normalize_smart_weights(w_data),
             }
 
     _, conn_data, conn_err = _common.controller_request(ctx.base_url, "GET", "/connections", ctx.secret, timeout=timeout)
@@ -206,7 +258,7 @@ def collect_snapshot(
         "configs": cfg_summary,
         "listeners": ctx.listeners,
         "groups": _summarize_groups(prx_data, include_nodes) if isinstance(prx_data, dict) else [],
-        "providers": _summarize_providers(prv_data) if isinstance(prv_data, dict) else [],
+        "providers": _summarize_providers(prv_data, include_nodes) if isinstance(prv_data, dict) else [],
         "smart_weights": smart_weights,
         "connections_summary": _summarize_connections(conn_data) if isinstance(conn_data, dict) else None,
         "rules_summary": rules_summary,
@@ -222,8 +274,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--secret-env", default="MIHOMO_SECRET", help="Env var holding controller secret")
     parser.add_argument("--config", help="Optional local Mihomo config.yaml path")
     parser.add_argument("--timeout", type=float, default=5.0, help="Per-request timeout seconds (default: 5.0)")
-    parser.add_argument("--include-nodes", action="store_true", help="Include full node lists per group")
-    parser.add_argument("--include-rules", action="store_true", help="Include compact /rules summary counts")
+    parser.add_argument(
+        "--include-nodes",
+        action="store_true",
+        help="Include full node lists per group and passive cached node metadata per subscription provider",
+    )
+    parser.add_argument(
+        "--include-rules",
+        action="store_true",
+        help="Include /rules summary counts and ordered compact rule list",
+    )
     parser.add_argument("--out", help="Write JSON output to file (mode 0600 on POSIX)")
     args = parser.parse_args(argv)
 

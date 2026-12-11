@@ -72,9 +72,41 @@ class SkillScriptsTests(unittest.TestCase):
                         }
                     },
                     "/providers/proxies": {
-                        "providers": {"p1": {"vehicleType": "HTTP", "proxies": [{"name": "NodeA"}]}}
+                        "providers": {
+                            "p1": {
+                                "vehicleType": "HTTP",
+                                "proxies": [
+                                    {
+                                        "name": "NodeA",
+                                        "type": "Shadowsocks",
+                                        "alive": True,
+                                        "history": [{"time": "2026-12-12T00:00:00Z", "delay": 85}],
+                                        "extra": {
+                                            "https://www.gstatic.com/generate_204": {
+                                                "history": [{"time": "2026-12-12T00:00:00Z", "delay": 92}]
+                                            }
+                                        },
+                                    }
+                                ],
+                            },
+                            "国外流量": {
+                                "vehicleType": "Compatible",
+                                "proxies": [{"name": "全网优选", "type": "Smart", "alive": True}],
+                            },
+                        }
                     },
-                    "/group/weights": {"全网优选": {"NodeA": 100}},
+                    "/group/weights": {
+                        "weights": {
+                            "全网优选": {"NodeA": 100, "NodeNull": None},
+                            "空组": None,
+                        }
+                    },
+                    "/rules": {
+                        "rules": [
+                            {"type": "RULE-SET", "payload": "openai", "proxy": "AI服务"},
+                            {"type": "MATCH", "payload": "", "proxy": "国外流量"},
+                        ]
+                    },
                     "/connections": {"uploadTotal": 10, "downloadTotal": 20, "connections": []},
                 }
                 body = json.dumps(payloads.get(self.path, {})).encode("utf-8")
@@ -99,7 +131,12 @@ class SkillScriptsTests(unittest.TestCase):
             cfg = Path(tmpdir) / "config.yaml"
             cfg.write_text(pyyaml_config, encoding="utf-8")
             with _MockServer(Handler) as srv:
-                data = snapshot.collect_snapshot(controller=srv.url, config_path=str(cfg))
+                data = snapshot.collect_snapshot(
+                    controller=srv.url,
+                    config_path=str(cfg),
+                    include_nodes=True,
+                    include_rules=True,
+                )
                 dumped = json.dumps(data, ensure_ascii=False)
                 self.assertTrue(data["controller"]["reachable"])
                 self.assertTrue(data["version"]["is_smart"])
@@ -108,6 +145,27 @@ class SkillScriptsTests(unittest.TestCase):
                     [{"listen": LOOPBACK, "name": "fixed-us", "port": 20001, "proxy": "固定出口·美国", "type": "mixed"}],
                 )
                 self.assertIn("NOT verified traffic share", data["smart_weights"]["note"])
+                self.assertEqual(data["smart_weights"]["weights"], {"全网优选": {"NodeA": 100}, "空组": {}})
+                self.assertEqual(
+                    data["rules_summary"]["rules"],
+                    ["RULE-SET,openai,AI服务", "MATCH,国外流量"],
+                )
+                providers_by_name = {p["name"]: p for p in data["providers"]}
+                self.assertFalse(providers_by_name["p1"]["is_internal"])
+                self.assertEqual(
+                    providers_by_name["p1"]["nodes"],
+                    [
+                        {
+                            "name": "NodeA",
+                            "type": "Shadowsocks",
+                            "alive": True,
+                            "last_delay_ms": 85,
+                            "cached_url_delays_ms": {"https://www.gstatic.com/generate_204": 92},
+                        }
+                    ],
+                )
+                self.assertTrue(providers_by_name["国外流量"]["is_internal"])
+                self.assertNotIn("nodes", providers_by_name["国外流量"])
                 self.assertNotIn(secret, dumped)
 
                 # Fail-fast on auth error: only /version should be called once
