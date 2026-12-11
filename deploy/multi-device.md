@@ -12,9 +12,11 @@ You do **not** need to fork the public repo or copy its templates into your priv
 | Layer | Sync across devices? | Notes |
 | --- | --- | --- |
 | Public routing templates (`base.yaml`, etc.) | Yes (`git pull --ff-only`) | Shared upstream rules and group structure |
-| Personal device spec (`devices.local.yaml`) | Yes (private repo) | Subscriptions, default selections, LAN/VPN exceptions (plus any `type: file` static node source YAML you maintain) |
+| Personal device spec (`devices.local.yaml`) | Yes (private repo) | Keep shared personal baseline (`providers`, `roles`, `core`, `regions`, `services`, `fixed-egress`, `extra-fake-ip-filter`, `extra-rules`, `default-selected`) at top level so each device block records only OS/LAN-specific overrides (plus any `type: file` static node source YAML you maintain) |
 | Rendered configs (`dist/*.yaml`) | No (render on demand) | Generated locally or pushed to routers from a main machine |
 | Runtime state (`cache.db`, Smart DB, live `now` selections, logs) | No (per-device) | Switching a node temporarily on your laptop shouldn't disrupt your router |
+
+When onboarding a new machine, treat your existing top-level `devices.local.yaml` (and private repo notes) as the default personal baseline—only add the minimal per-device OS/LAN block instead of duplicating shared routing rules.
 
 ## Minimal Private Repo Layout
 

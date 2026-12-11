@@ -104,6 +104,13 @@ services:
 #     filter: jp
 fixed-egress: []
 
+# Optional shared top-level core and VPN/LAN exceptions (inherited by all devices;
+# per-device `core` overrides, while per-device `extra-fake-ip-filter` / `extra-rules`
+# append to top-level entries or clear them with `[]`).
+# core: smart
+# extra-fake-ip-filter: ["vpn.example.com", "+.vpn.example.com"]
+# extra-rules: ["DOMAIN-SUFFIX,vpn.example.com,DIRECT"]
+
 # Optional controller API secret (set a strong random string in your private devices.local.yaml)
 # secret: "replace-with-random-secret"
 

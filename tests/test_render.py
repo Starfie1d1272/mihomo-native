@@ -561,6 +561,46 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
         self.assertLess(dns_keys.index("rule-set:youtube"), dns_keys.index("rule-set:google"))
         self.assertLess(dns_keys.index("rule-set:google"), dns_keys.index(cn_bulk_key))
 
+    def test_top_level_core_and_extra_lists_inherit_append_and_clear(self) -> None:
+        spec = copy.deepcopy(self.spec)
+        spec["core"] = "smart"
+        spec["extra-fake-ip-filter"] = ["shared.vpn.example", "+.shared.vpn.example"]
+        spec["extra-rules"] = ["DOMAIN-SUFFIX,shared.vpn.example,DIRECT"]
+        spec["devices"]["linux"].pop("extra-fake-ip-filter", None)
+        spec["devices"]["linux"].pop("extra-rules", None)
+        spec["devices"]["windows"]["core"] = "standard"
+        spec["devices"]["windows"]["extra-fake-ip-filter"] = ["win.local.example"]
+        spec["devices"]["windows"]["extra-rules"] = ["DOMAIN-SUFFIX,win.local.example,DIRECT"]
+        spec["devices"]["macos"]["extra-fake-ip-filter"] = []
+        spec["devices"]["macos"]["extra-rules"] = []
+
+        linux_cfg = render.render_device("linux", spec)
+        win_cfg = render.render_device("windows", spec)
+        mac_cfg = render.render_device("macos", spec)
+
+        # Inherited top-level core & lists on linux
+        linux_region = next(g for g in linux_cfg["proxy-groups"] if g["name"] == "全网优选")
+        self.assertEqual(linux_region["type"], "smart")
+        self.assertIn("shared.vpn.example", linux_cfg["dns"]["fake-ip-filter"])
+        self.assertIn("DOMAIN-SUFFIX,shared.vpn.example,DIRECT", linux_cfg["rules"])
+
+        # Overridden core + appended lists on windows
+        win_region = next(g for g in win_cfg["proxy-groups"] if g["name"] == "全网优选")
+        self.assertEqual(win_region["type"], "url-test")
+        self.assertIn("shared.vpn.example", win_cfg["dns"]["fake-ip-filter"])
+        self.assertIn("win.local.example", win_cfg["dns"]["fake-ip-filter"])
+        self.assertIn("DOMAIN-SUFFIX,shared.vpn.example,DIRECT", win_cfg["rules"])
+        self.assertIn("DOMAIN-SUFFIX,win.local.example,DIRECT", win_cfg["rules"])
+
+        # Explicit [] opt-out on macos
+        self.assertNotIn("shared.vpn.example", mac_cfg["dns"]["fake-ip-filter"])
+        self.assertNotIn("DOMAIN-SUFFIX,shared.vpn.example,DIRECT", mac_cfg["rules"])
+
+        bad_top_core = copy.deepcopy(spec)
+        bad_top_core["core"] = "invalid"
+        with self.assertRaises(ValueError):
+            render.validate_spec(bad_top_core)
+
 
 if __name__ == "__main__":
     unittest.main()

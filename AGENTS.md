@@ -41,7 +41,7 @@ Reuse existing compatible binaries, packages, and private configs whenever possi
 
 ### 2. Recommendation-first plan (First-time deployment / migration only)
 
-Skip this step during routine updates, diagnostics, or when the user already stated their preferences.
+Skip this step during routine updates, diagnostics, or when the user already stated their preferences. If an existing `devices.local.yaml` already defines the user's personal baseline (`providers`, `roles`, `core`, `regions`, `services`, `fixed-egress`, `extra-rules`, `extra-fake-ip-filter`), inherit it directly for the new device and only confirm OS/LAN-specific differences instead of re-interviewing from scratch.
 
 **Separate technical execution from product choices**: handle technical details autonomously (Python/venv, binary checksums, regex/YAML syntax, service setup, rollback), and confirm **product choices** (Standard vs. Smart core, which discovered subscriptions to keep and their billing/usage roles, service/region/fixed-egress setup, and retiring the legacy client) in **one compact recommendation-first pass** with sensible defaults pre-marked—using the harness's native interactive selection UI when available, or one concise message the user can accept directly. Never turn into a multi-turn questionnaire bot.
 

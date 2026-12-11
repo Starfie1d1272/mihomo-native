@@ -155,14 +155,37 @@ DEVICE_META_KEYS = (
 )
 
 
-def resolve_core(kind: str, device: dict[str, Any]) -> str:
+def resolve_core(kind: str, device: dict[str, Any], spec: dict[str, Any] | None = None) -> str:
     """Resolve effective core mode ('standard' or 'smart') for a device."""
     core = device.get("core")
+    if core is None and spec is not None:
+        core = spec.get("core")
     if core is None:
         return "smart" if kind == "gateway" else "standard"
     if core not in VALID_CORES:
         raise ValueError(f"Invalid core '{core}': expected one of {VALID_CORES}")
     return str(core)
+
+
+def resolve_merged_list(spec: dict[str, Any], device: dict[str, Any], key: str) -> list[str]:
+    """Inherit a shared top-level string list, appending device entries or clearing with []/null."""
+    shared_raw = spec.get(key)
+    if shared_raw is None:
+        shared: list[str] = []
+    elif isinstance(shared_raw, list):
+        shared = [str(x) for x in shared_raw]
+    else:
+        raise ValueError(f"Top-level '{key}' must be a list")
+
+    if key not in device:
+        return list(dict.fromkeys(shared))
+
+    dev_raw = device[key]
+    if dev_raw is None or dev_raw == []:
+        return []
+    if not isinstance(dev_raw, list):
+        raise ValueError(f"Device '{key}' must be a list or null")
+    return list(dict.fromkeys([*shared, *(str(x) for x in dev_raw)]))
 
 
 def region_group_name(key: str) -> str:
@@ -357,13 +380,18 @@ def validate_spec(spec: dict[str, Any]) -> None:
     base = load_yaml(ROOT / "base.yaml")
     region_filters = deep_merge(base.get("region-filters", {}), spec.get("region-filters", {}))
 
+    if "core" in spec and spec["core"] is not None and spec["core"] not in VALID_CORES:
+        raise ValueError(f"Invalid top-level core '{spec['core']}': expected one of {VALID_CORES}")
+
     for dev_name, dev_cfg in devices.items():
         if not isinstance(dev_cfg, dict):
             raise ValueError(f"Device '{dev_name}' must be a YAML mapping")
         kind = dev_cfg.get("kind")
         if kind not in ("client", "gateway"):
             raise ValueError(f"Device '{dev_name}' has invalid kind '{kind}'")
-        core = resolve_core(kind, dev_cfg)
+        core = resolve_core(kind, dev_cfg, spec)
+        resolve_merged_list(spec, dev_cfg, "extra-rules")
+        resolve_merged_list(spec, dev_cfg, "extra-fake-ip-filter")
         expected_type = "smart" if core == "smart" else "url-test"
 
         if "region-group-defaults" in dev_cfg:
@@ -756,7 +784,7 @@ def build_groups_and_routing(
     sections = base.get("rule-sections", {})
     rules: list[str] = []
     rules.extend(sections.get("local", []))
-    rules.extend(device.get("extra-rules", []))
+    rules.extend(resolve_merged_list(spec, device, "extra-rules"))
 
     profile_dns = profile.get("dns") if isinstance(profile.get("dns"), dict) else {}
     domestic_dns = copy.deepcopy(
@@ -845,7 +873,7 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
     kind = device.pop("kind")
     if kind not in ("client", "gateway"):
         raise SystemExit(f"Invalid kind '{kind}' for device '{device_name}'")
-    core = resolve_core(kind, device)
+    core = resolve_core(kind, device, spec)
 
     base = load_yaml(ROOT / "base.yaml")
     profile = load_yaml(ROOT / f"{kind}.yaml")
@@ -861,7 +889,7 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
         if k not in ("region-group-defaults", "enable-ads-rule", "enable-fixed-egress-groups")
     }
 
-    extra_fake_ip = device.get("extra-fake-ip-filter", [])
+    extra_fake_ip = resolve_merged_list(spec, device, "extra-fake-ip-filter")
     profile_dns_policy = copy.deepcopy(
         (profile.get("dns") or {}).get("nameserver-policy", {})
         if isinstance(profile.get("dns"), dict)
