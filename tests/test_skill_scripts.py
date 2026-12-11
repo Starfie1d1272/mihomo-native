@@ -96,10 +96,13 @@ class SkillScriptsTests(unittest.TestCase):
                         }
                     },
                     "/group/weights": {
+                        "errors": {},
                         "weights": {
-                            "全网优选": {"NodeA": 100, "NodeNull": None},
+                            "全网优选": [
+                                {"Name": "NodeA", "Rank": "MostUsed", "Weight": 90.63}
+                            ],
                             "空组": None,
-                        }
+                        },
                     },
                     "/rules": {
                         "rules": [
@@ -145,7 +148,14 @@ class SkillScriptsTests(unittest.TestCase):
                     [{"listen": LOOPBACK, "name": "fixed-us", "port": 20001, "proxy": "固定出口·美国", "type": "mixed"}],
                 )
                 self.assertIn("NOT verified traffic share", data["smart_weights"]["note"])
-                self.assertEqual(data["smart_weights"]["weights"], {"全网优选": {"NodeA": 100}, "空组": {}})
+                self.assertEqual(data["smart_weights"]["errors"], {})
+                self.assertEqual(
+                    data["smart_weights"]["weights"],
+                    {
+                        "全网优选": [{"Name": "NodeA", "Rank": "MostUsed", "Weight": 90.63}],
+                        "空组": [],
+                    },
+                )
                 self.assertEqual(
                     data["rules_summary"]["rules"],
                     ["RULE-SET,openai,AI服务", "MATCH,国外流量"],
@@ -160,7 +170,13 @@ class SkillScriptsTests(unittest.TestCase):
                             "type": "Shadowsocks",
                             "alive": True,
                             "last_delay_ms": 85,
-                            "cached_url_delays_ms": {"https://www.gstatic.com/generate_204": 92},
+                            "last_delay_time": "2026-12-12T00:00:00Z",
+                            "cached_url_delays": {
+                                "https://www.gstatic.com/generate_204": {
+                                    "delay_ms": 92,
+                                    "time": "2026-12-12T00:00:00Z",
+                                }
+                            },
                         }
                     ],
                 )

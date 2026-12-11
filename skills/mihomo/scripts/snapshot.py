@@ -39,13 +39,16 @@ def _summarize_groups(proxies_payload: dict[str, Any], include_nodes: bool) -> l
 def _extract_provider_node(proxy: dict[str, Any]) -> dict[str, Any]:
     history = proxy.get("history")
     last_delay_ms = None
+    last_delay_time = None
     if isinstance(history, list) and history and isinstance(history[-1], dict):
         last_delay_ms = history[-1].get("delay")
+        last_delay_time = history[-1].get("time")
     entry: dict[str, Any] = {
         "name": proxy.get("name"),
         "type": proxy.get("type"),
         "alive": proxy.get("alive"),
         "last_delay_ms": last_delay_ms,
+        "last_delay_time": last_delay_time,
     }
     extra = proxy.get("extra")
     if isinstance(extra, dict) and extra:
@@ -55,9 +58,12 @@ def _extract_provider_node(proxy: dict[str, Any]) -> dict[str, Any]:
                 continue
             eh = meta.get("history")
             if isinstance(eh, list) and eh and isinstance(eh[-1], dict):
-                extra_delays[str(test_url)] = eh[-1].get("delay")
+                extra_delays[str(test_url)] = {
+                    "delay_ms": eh[-1].get("delay"),
+                    "time": eh[-1].get("time"),
+                }
         if extra_delays:
-            entry["cached_url_delays_ms"] = extra_delays
+            entry["cached_url_delays"] = extra_delays
     return entry
 
 
@@ -88,19 +94,29 @@ def _summarize_providers(providers_payload: dict[str, Any], include_nodes: bool 
     return out
 
 
-def _normalize_smart_weights(weights_payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    raw = weights_payload
-    if set(raw.keys()) == {"weights"} and isinstance(raw.get("weights"), dict):
-        raw = raw["weights"]
-    normalized: dict[str, dict[str, Any]] = {}
-    for group_name, node_map in raw.items():
-        if not isinstance(node_map, dict):
-            normalized[str(group_name)] = {}
-            continue
-        normalized[str(group_name)] = {
-            str(node_name): weight for node_name, weight in node_map.items() if weight is not None
-        }
-    return normalized
+def _normalize_smart_weights(weights_payload: dict[str, Any]) -> dict[str, Any]:
+    if "weights" in weights_payload:
+        raw_weights = weights_payload.get("weights") if isinstance(weights_payload.get("weights"), dict) else {}
+    else:
+        raw_weights = weights_payload
+    raw_errors = weights_payload.get("errors") if isinstance(weights_payload.get("errors"), dict) else {}
+    normalized: dict[str, Any] = {}
+    for group_name, entries in raw_weights.items():
+        if entries is None:
+            normalized[str(group_name)] = []
+        elif isinstance(entries, list):
+            normalized[str(group_name)] = entries
+        elif isinstance(entries, dict):
+            normalized[str(group_name)] = {
+                str(k): v for k, v in entries.items() if v is not None
+            }
+        else:
+            normalized[str(group_name)] = entries
+    return {
+        "note": "Raw Smart selection preference weights, NOT verified traffic share or byte percentages.",
+        "errors": raw_errors,
+        "weights": normalized,
+    }
 
 
 def _summarize_connections(conn_payload: dict[str, Any]) -> dict[str, Any]:
@@ -210,10 +226,7 @@ def collect_snapshot(
         if w_err and w_status != 404:
             errors["smart_weights"] = w_err
         elif isinstance(w_data, dict):
-            smart_weights = {
-                "note": "Raw Smart selection preference weights, NOT verified traffic share or byte percentages.",
-                "weights": _normalize_smart_weights(w_data),
-            }
+            smart_weights = _normalize_smart_weights(w_data)
 
     _, conn_data, conn_err = _common.controller_request(ctx.base_url, "GET", "/connections", ctx.secret, timeout=timeout)
     if conn_err:

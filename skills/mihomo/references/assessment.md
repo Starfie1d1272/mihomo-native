@@ -4,7 +4,7 @@ Load this reference on demand when performing global routing audits, node re-all
 
 ## 1. Routing & Architecture Evaluation Guardrails
 
-- **Start with one full snapshot**: Run `python3 scripts/snapshot.py --include-nodes --include-rules --out "$TMPDIR/snapshot.json"` from the Skill root directory to capture group membership, provider node ownership (with passive cached delays), listeners, and ordered rules in one read-only call, and reuse that file instead of re-querying the same endpoints. Never run unsolicited healthchecks across metered `manual` or `reserve` providers.
+- **Start with one full snapshot**: Run `python3 scripts/snapshot.py --include-nodes --include-rules --out "${TMPDIR:-/tmp}/snapshot.json"` (using the platform's private temp dir, e.g. `$env:TEMP\snapshot.json` on Windows PowerShell) from the Skill root directory to capture group membership, provider node ownership (with passive cached delays and timestamps), listeners, and ordered rules in one read-only call, and reuse that file instead of re-querying the same endpoints. Never run unsolicited healthchecks across metered `manual` or `reserve` providers.
 - **Full configuration reassessment & honesty**: Compare the active configuration, private personal baseline, actual node inventory, billing roles, and user goals. Reuse the recommendation-first workflow in `AGENTS.md` and `deploy/core-selection.md`. If the current design is already sound and well-aligned, state that directly rather than inventing minor nitpicks to look thorough. Recommend changes with evidence; apply them only when requested.
 - **When to recommend vs. execute active probing**: Default to a read-only assessment first. Recommend active node/IP probing only when existing evidence is insufficient and measured quality would materially change routing choices—briefly stating scope, estimated time, and minor traffic cost. Scope follows the decision (e.g., current exit, specific AI candidates, or a new provider—not blindly all nodes), and **honor the agreed scope** (user approval for a small representative probe does not authorize expanding to all nodes). When the user has already explicitly requested probing and an idle verified diagnostic exit exists, proceed directly without re-asking implementation details; ask for confirmation only when new side effects are required (such as editing config or restarting Mihomo).
 - **Respect user design intent**:
@@ -44,15 +44,15 @@ Never switch the user's daily main proxy groups (`国外流量`, `全网优选`,
           proxy: 诊断出口
   ```
   During initial deployment, if a verified isolated exit already exists you may probe before cutover; otherwise deploy the base configuration with this optional exit, verify live operation, then run Stage 1/Stage 2 and refine selections.
-- **Representative preflight & resumable expansion**: Pick 2–3 representative nodes across the relevant providers/regions (`--nodes` or `--limit 3`) for preflight first, saving full JSON to a private temp file:
+- **Representative preflight & resumable expansion**: Pick 2–3 representative nodes across the relevant providers/regions (`--nodes` or `--limit 3`) for preflight first, saving full JSON to a private temp file on the current platform (e.g. `${TMPDIR:-/tmp}/egress.json` on POSIX or `$env:TEMP\egress.json` on Windows PowerShell):
   ```bash
   python3 scripts/probe.py egress \
     --group "<isolated-group>" \
     --proxy "http://127.0.0.1:<port>" \
     --nodes "<node-a>,<node-b>,<node-c>" \
-    --out "$TMPDIR/egress.json"
+    --out "${TMPDIR:-/tmp}/egress.json"
   ```
-  If preflight succeeds, expand the same run with `--resume --out "$TMPDIR/egress.json"` (removing the preflight `--nodes`/`--limit`) so preflight results are reused rather than re-probed. For larger target sets, run Stage 1 in a long-running or background command: `probe.py egress` writes an initial checkpoint (preserving the pre-probe `original_node`) before the first switch and atomically updates `--out` every 5 nodes and on exit/signal; use `--retry-failed --out "$TMPDIR/egress.json"` to merge retried failures into the same `unique_ips` set before Stage 2 (do not reuse a checkpoint file across different devices or concurrent runs).
+  If preflight succeeds, expand the same run with `--resume --out "${TMPDIR:-/tmp}/egress.json"`, removing **only** the preflight sample cap (`--limit` / sample `--nodes`) while preserving any user-agreed scope (`--match` or explicit `--nodes`) so preflight results are reused without exceeding the authorized scope. For larger target sets, run Stage 1 in a long-running or background command: `probe.py egress` writes an initial checkpoint (preserving the pre-probe `original_node`) before the first switch and atomically updates `--out` every 5 nodes and on exit/signal; use `--retry-failed --out "${TMPDIR:-/tmp}/egress.json"` to merge retried failures into the same `unique_ips` set before Stage 2 (do not reuse a checkpoint file across different devices or concurrent runs).
 - A failed or timed-out check on one IP-echo URL only proves that request failed (`ok: false`)—never label the node permanently dead. If you switch to an alternate IP-echo URL for retries, preflight on 2–3 nodes first, prefer HTTPS (treat plaintext HTTP as lower-confidence), and write to a separate `--out` file so observations from different echo endpoints stay distinct (`--retry-failed` enforces matching URLs).
 
 ### Stage 2: Deduplicate Public IPs & Query Intelligence APIs Separately
@@ -61,11 +61,11 @@ Never switch the user's daily main proxy groups (`国外流量`, `全网优选`,
 - Query candidate IP intelligence APIs by public IP without holding any node switch open (by default uses the system network path; pass `--proxy` only if you want a specific stable exit):
   ```bash
   python3 scripts/probe.py query \
-    --from-egress "$TMPDIR/egress.json" \
+    --from-egress "${TMPDIR:-/tmp}/egress.json" \
     --endpoint ipquery="https://api.ipquery.io/{ip}" \
     --endpoint ipnet="https://ipnet.coffee/api/v1/ip/{ip}" \
     --limit 3 \
-    --out "$TMPDIR/ip_intel.json"
+    --out "${TMPDIR:-/tmp}/ip_intel.json"
   ```
 - Preflight before scaling: Check coverage on 2–3 representative IPs first (reuse or re-include them in the final run without adding custom caching). Drop endpoints that return 403/Cloudflare challenges, 429, or TLS errors rather than hammering them or trying to bypass rate limits.
 - Clean up temporary JSON files after reporting.
