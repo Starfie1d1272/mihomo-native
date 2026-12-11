@@ -1,6 +1,7 @@
-# 一个更适合 Agent 的魔法方式：用原生 Mihomo + Skill 替代桌面 GUI
+# 更适合 Agent 的魔法：原生 Mihomo + Skill 替代桌面 GUI
 
-> 本文由本人撰写大纲，氖猫猫润色而成。
+> 本文由本人撰写大纲，氖猫猫润色而成。  
+> GitHub 开源项目：[Starfie1d1272/mihomo-native](https://github.com/Starfie1d1272/mihomo-native)
 
 之前我让笨笨肥鱼和我的某猫猫 Verge 版搏斗了很久，一到魔法挂了、GPT 和 Gemini 全用不了的时候，只能靠国产模型帮忙排错——结果它总是不走应用原生按钮或 Controller API，而是直接跑去硬改 GUI 生成的配置文件，越改越乱。
 
