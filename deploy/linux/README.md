@@ -22,8 +22,10 @@
 
    ```bash
    MIHOMO_BIN=/usr/bin/mihomo  # or /usr/local/bin/mihomo-smart for core: smart
+   OWNER_USER="${SUDO_USER:-$USER}"
    sudo cp -a /etc/mihomo/config.yaml /etc/mihomo/config.yaml.bak
    sudo install -m 600 dist/linux.yaml /etc/mihomo/config.yaml.new
+   command -v setfacl >/dev/null 2>&1 && sudo setfacl -m "u:${OWNER_USER}:r" /etc/mihomo/config.yaml.new || true
    sudo "$MIHOMO_BIN" -t -d /etc/mihomo -f /etc/mihomo/config.yaml.new && \
      sudo mv -f /etc/mihomo/config.yaml.new /etc/mihomo/config.yaml
    ```
@@ -41,8 +43,10 @@
 
    ```bash
    MIHOMO_BIN=/usr/bin/mihomo  # or /usr/local/bin/mihomo-smart for core: smart
+   OWNER_USER="${SUDO_USER:-$USER}"
    sudo install -d -m 755 /etc/mihomo
    sudo install -m 600 dist/linux.yaml /etc/mihomo/config.yaml.new
+   command -v setfacl >/dev/null 2>&1 && sudo setfacl -m "u:${OWNER_USER}:r" /etc/mihomo/config.yaml.new || true
    sudo "$MIHOMO_BIN" -t -d /etc/mihomo -f /etc/mihomo/config.yaml.new && \
      sudo mv -f /etc/mihomo/config.yaml.new /etc/mihomo/config.yaml
    ```

@@ -158,7 +158,13 @@ def _deduplicate_public_ips(records: list[dict[str, Any]]) -> list[dict[str, Any
     ]
 
 
-def _verify_isolated_listener(proxy_url: str, group: str, listeners: list[dict[str, Any]]) -> None:
+def _verify_isolated_listener(
+    proxy_url: str,
+    group: str,
+    listeners: list[dict[str, Any]] | None,
+    config_status: str = "ok",
+    config_error: str | None = None,
+) -> None:
     parsed = urllib.parse.urlsplit(proxy_url)
     if parsed.scheme != "http":
         raise ValueError(f"Batch egress probing requires a local HTTP proxy URL, got: {_redact_url_template(proxy_url)}")
@@ -170,6 +176,18 @@ def _verify_isolated_listener(proxy_url: str, group: str, listeners: list[dict[s
     port = parsed.port
     if not port:
         raise ValueError(f"Proxy URL must specify an explicit port: {_redact_url_template(proxy_url)}")
+    if listeners is None:
+        if config_status == "permission_denied":
+            raise ValueError(
+                f"Cannot verify isolated listener binding: {config_error}. "
+                "Grant read-only ACL access to the device owner (see deploy/<os>/README.md) "
+                "or pass a readable --config copy."
+            )
+        raise ValueError(
+            "Cannot confirm isolated binding: no readable Mihomo config was found. "
+            "Pass --config pointing to the active Mihomo config with a dedicated listener, "
+            "or use --current-only."
+        )
     matched = [
         item for item in listeners
         if item.get("port") == port and item.get("proxy") == group
@@ -180,6 +198,28 @@ def _verify_isolated_listener(proxy_url: str, group: str, listeners: list[dict[s
             "Pass --config pointing to the active Mihomo config with a dedicated fixed-egress listener, "
             "or use --current-only."
         )
+
+
+def _load_prior_egress_records(out_path: str, group: str) -> dict[str, dict[str, Any]]:
+    path = Path(out_path).expanduser()
+    if not path.is_file():
+        return {}
+    try:
+        prior = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Failed to load prior egress file '{out_path}': {exc}") from exc
+    if not isinstance(prior, dict) or prior.get("mode") != "isolated_group_egress":
+        raise ValueError(f"Prior file '{out_path}' is not an isolated_group_egress output")
+    prior_group = prior.get("group")
+    if prior_group and prior_group != group:
+        raise ValueError(
+            f"Prior egress file '{out_path}' belongs to group '{prior_group}', not '{group}'"
+        )
+    records_by_node: dict[str, dict[str, Any]] = {}
+    for rec in prior.get("results") or []:
+        if isinstance(rec, dict) and isinstance(rec.get("node"), str):
+            records_by_node[rec["node"]] = rec
+    return records_by_node
 
 
 def exec_egress(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
@@ -218,19 +258,25 @@ def exec_egress(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
             "Use a dedicated isolated Selector group bound to its own listener, or --current-only."
         )
 
-    base_url, secret, _, listeners = _common.resolve_controller(
+    resume = bool(getattr(args, "resume", False))
+    retry_failed = bool(getattr(args, "retry_failed", False))
+    out_path = getattr(args, "out", None)
+    if (resume or retry_failed) and not out_path:
+        raise ValueError("--resume and --retry-failed require --out <file.json>")
+
+    ctx = _common.resolve_controller(
         controller=args.controller, secret_env=args.secret_env, config_path=args.config
     )
-    _verify_isolated_listener(args.proxy[0], args.group, listeners)
+    _verify_isolated_listener(args.proxy[0], args.group, ctx.listeners, ctx.config_status, ctx.config_error)
 
-    status, proxies_data, err = _common.controller_request(base_url, "GET", "/proxies", secret, timeout=5.0)
+    status, proxies_data, err = _common.controller_request(ctx.base_url, "GET", "/proxies", ctx.secret, timeout=5.0)
     if status != 200 or not isinstance(proxies_data, dict):
-        raise ValueError(f"Failed to read /proxies from {base_url}: {err or f'HTTP {status}'}")
+        raise ValueError(f"Failed to read /proxies from {ctx.base_url}: {err or f'HTTP {status}'}")
 
     all_proxies = proxies_data.get("proxies") or {}
     group_info = all_proxies.get(args.group)
     if not isinstance(group_info, dict):
-        raise ValueError(f"Group '{args.group}' not found on controller {base_url}")
+        raise ValueError(f"Group '{args.group}' not found on controller {ctx.base_url}")
     if group_info.get("type") != "Selector":
         raise ValueError(
             f"Group '{args.group}' has type '{group_info.get('type')}', not 'Selector'; "
@@ -261,23 +307,56 @@ def exec_egress(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
     if args.limit and args.limit > 0:
         target_nodes = target_nodes[: args.limit]
 
+    records_by_node: dict[str, dict[str, Any]] = {}
+    if (resume or retry_failed) and out_path:
+        records_by_node = _load_prior_egress_records(out_path, args.group)
+
+    pending_nodes: list[str] = []
+    for node in target_nodes:
+        prior_rec = records_by_node.get(node)
+        if prior_rec is None:
+            pending_nodes.append(node)
+        elif retry_failed and not prior_rec.get("ok"):
+            pending_nodes.append(node)
+
     encoded_group = urllib.parse.quote(args.group, safe="")
     proxy_url = args.proxy[0]
-    restored = False
+    restored = len(pending_nodes) == 0
     restore_error: str | None = None
+
+    def _build_payload(completed: bool) -> dict[str, Any]:
+        merged = list(records_by_node.values())
+        return {
+            "mode": "isolated_group_egress",
+            "group": args.group,
+            "proxy": _redact_url_template(proxy_url),
+            "url": _redact_url_template(args.url),
+            "original_node": original_node,
+            "restored": restored,
+            "restore_error": restore_error,
+            "completed": completed,
+            "tested_count": len(merged),
+            "resolved_count": sum(1 for r in merged if r.get("ok")),
+            "results": merged,
+            "unique_ips": _deduplicate_public_ips(merged),
+        }
+
+    def _checkpoint(completed: bool = False) -> None:
+        if out_path:
+            _common.write_json_output(_build_payload(completed=completed), out_path)
 
     def _restore_and_verify() -> None:
         nonlocal restored, restore_error
         if restored or not original_node:
             return
         put_status, _, put_err = _common.controller_request(
-            base_url, "PUT", f"/proxies/{encoded_group}", secret, payload={"name": original_node}, timeout=5.0
+            ctx.base_url, "PUT", f"/proxies/{encoded_group}", ctx.secret, payload={"name": original_node}, timeout=5.0
         )
         if put_status not in {200, 204}:
             restore_error = f"restore_put_failed: {put_err or f'HTTP {put_status}'}"
             return
         get_status, check_data, get_err = _common.controller_request(
-            base_url, "GET", f"/proxies/{encoded_group}", secret, timeout=5.0
+            ctx.base_url, "GET", f"/proxies/{encoded_group}", ctx.secret, timeout=5.0
         )
         if get_status != 200 or not isinstance(check_data, dict):
             restore_error = f"restore_verify_failed: {get_err or f'HTTP {get_status}'}"
@@ -290,38 +369,35 @@ def exec_egress(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
 
     def _handle_signal(signum: int, _frame: Any) -> None:
         _restore_and_verify()
+        _checkpoint(completed=False)
         raise SystemExit(128 + signum)
 
     install_signals = threading.current_thread() is threading.main_thread()
     prev_int = signal.signal(signal.SIGINT, _handle_signal) if install_signals else None
     prev_term = signal.signal(signal.SIGTERM, _handle_signal) if install_signals else None
 
-    records: list[dict[str, Any]] = []
+    completed_all = False
     try:
-        for node in target_nodes:
+        for idx, node in enumerate(pending_nodes, start=1):
             sw_status, _, sw_err = _common.controller_request(
-                base_url, "PUT", f"/proxies/{encoded_group}", secret, payload={"name": node}, timeout=5.0
+                ctx.base_url, "PUT", f"/proxies/{encoded_group}", ctx.secret, payload={"name": node}, timeout=5.0
             )
             if sw_status not in {200, 204}:
-                records.append(
-                    {
-                        "node": node,
-                        "ok": False,
-                        "status": sw_status,
-                        "elapsed_ms": None,
-                        "exit_ip": None,
-                        "error": f"switch_failed: {sw_err or f'HTTP {sw_status}'}",
-                    }
-                )
-                continue
+                records_by_node[node] = {
+                    "node": node,
+                    "ok": False,
+                    "status": sw_status,
+                    "elapsed_ms": None,
+                    "exit_ip": None,
+                    "error": f"switch_failed: {sw_err or f'HTTP {sw_status}'}",
+                }
+            else:
+                if args.settle_ms > 0:
+                    time.sleep(args.settle_ms / 1000.0)
 
-            if args.settle_ms > 0:
-                time.sleep(args.settle_ms / 1000.0)
-
-            res = _http_get_full(args.url, proxy_url, args.timeout, args.user_agent)
-            exit_ip = _extract_public_ip(res.get("raw_preview", ""), res.get("data")) if res["ok"] else None
-            records.append(
-                {
+                res = _http_get_full(args.url, proxy_url, args.timeout, args.user_agent)
+                exit_ip = _extract_public_ip(res.get("raw_preview", ""), res.get("data")) if res["ok"] else None
+                records_by_node[node] = {
                     "node": node,
                     "ok": bool(res["ok"] and exit_ip),
                     "status": res["status"],
@@ -329,27 +405,18 @@ def exec_egress(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
                     "exit_ip": exit_ip,
                     "error": res["error"] or (None if exit_ip else "no_public_ip"),
                 }
-            )
+            if out_path and idx % 5 == 0:
+                _checkpoint(completed=False)
+        completed_all = True
     finally:
         _restore_and_verify()
+        _checkpoint(completed=completed_all)
         if install_signals:
             signal.signal(signal.SIGINT, prev_int)
             signal.signal(signal.SIGTERM, prev_term)
 
     exit_code = 0 if restored else 1
-    return {
-        "mode": "isolated_group_egress",
-        "group": args.group,
-        "proxy": _redact_url_template(proxy_url),
-        "url": _redact_url_template(args.url),
-        "original_node": original_node,
-        "restored": restored,
-        "restore_error": restore_error,
-        "tested_count": len(records),
-        "resolved_count": sum(1 for r in records if r["ok"]),
-        "results": records,
-        "unique_ips": _deduplicate_public_ips(records),
-    }, exit_code
+    return _build_payload(completed=completed_all), exit_code
 
 
 def _parse_endpoints(raw_endpoints: list[str]) -> list[tuple[str, str]]:
@@ -447,7 +514,9 @@ def main(argv: list[str] | None = None) -> int:
     p_egress.add_argument("--timeout", type=float, default=8.0, help="Per-request timeout seconds (default: 8.0)")
     p_egress.add_argument("--settle-ms", type=int, default=150, help="Pause after switching a node in ms (default: 150)")
     p_egress.add_argument("--user-agent", default=DEFAULT_UA, help="HTTP User-Agent header")
-    p_egress.add_argument("--out", help="Write JSON output to file (mode 0600 on POSIX)")
+    p_egress.add_argument("--resume", action="store_true", help="Resume an interrupted run from --out, skipping tested nodes")
+    p_egress.add_argument("--retry-failed", action="store_true", help="Resume from --out and re-test failed or untested nodes")
+    p_egress.add_argument("--out", help="Write JSON output to file (mode 0600 on POSIX; periodically checkpointed)")
 
     p_query = sub.add_parser("query", help="Stage 2: Query arbitrary IP intelligence endpoints by public IP.")
     p_query.add_argument("--ips", help="Comma-separated public IPs")

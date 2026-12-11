@@ -8,9 +8,18 @@ import re
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 LOOPBACK = "127.0.0.1"
+
+
+class ResolvedController(NamedTuple):
+    base_url: str
+    secret: str | None
+    config_path: Path | None
+    listeners: list[dict[str, Any]] | None
+    config_status: str
+    config_error: str | None
 
 
 def default_config_candidates() -> tuple[Path, ...]:
@@ -49,17 +58,26 @@ def normalize_controller(raw: str | None) -> str:
     return f"http://{value.rstrip('/')}"
 
 
+def _path_exists_file(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
 def discover_config_path(explicit: str | None = None) -> Path | None:
     if explicit:
         p = Path(explicit).expanduser()
-        return p if p.is_file() else None
+        return p if _path_exists_file(p) else None
     env_cfg = os.environ.get("MIHOMO_CONFIG")
     if env_cfg:
         p = Path(env_cfg).expanduser()
-        if p.is_file():
+        if _path_exists_file(p):
             return p
     for candidate in default_config_candidates():
-        if candidate.is_file():
+        if _path_exists_file(candidate):
             return candidate
     return None
 
@@ -68,15 +86,34 @@ def parse_local_config_hints(config_path: Path | None) -> dict[str, Any]:
     """Extract controller, secret, and listeners from Mihomo YAML (stdlib only).
 
     Supports both indented (`  - name:`) and PyYAML default zero-indent (`- name:`)
-    sequence styles under `listeners:`.
+    sequence styles under `listeners:`. Distinguishes missing vs. permission-denied
+    config files so callers never mistake an unreadable file for zero listeners.
     """
-    hints: dict[str, Any] = {"controller": None, "secret": None, "listeners": []}
+    hints: dict[str, Any] = {
+        "controller": None,
+        "secret": None,
+        "listeners": None,
+        "status": "not_found",
+        "error": None,
+    }
     if not config_path:
         return hints
     try:
         lines = config_path.read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
+    except PermissionError:
+        hints["status"] = "permission_denied"
+        hints["error"] = f"Permission denied reading {config_path}"
         return hints
+    except FileNotFoundError:
+        hints["status"] = "not_found"
+        return hints
+    except OSError as exc:
+        hints["status"] = "read_error"
+        hints["error"] = f"Failed reading {config_path}: {exc}"
+        return hints
+
+    hints["status"] = "ok"
+    hints["listeners"] = []
 
     in_listeners = False
     current: dict[str, Any] | None = None
@@ -135,7 +172,7 @@ def resolve_controller(
     controller: str | None = None,
     secret_env: str | None = "MIHOMO_SECRET",
     config_path: str | None = None,
-) -> tuple[str, str | None, Path | None, list[dict[str, Any]]]:
+) -> ResolvedController:
     cfg = discover_config_path(config_path)
     hints = parse_local_config_hints(cfg)
     base_url = normalize_controller(
@@ -143,7 +180,14 @@ def resolve_controller(
     )
     env_secret = os.environ.get(secret_env) if secret_env else None
     secret = env_secret or hints["secret"]
-    return base_url, secret, cfg, hints["listeners"]
+    return ResolvedController(
+        base_url=base_url,
+        secret=secret,
+        config_path=cfg,
+        listeners=hints["listeners"],
+        config_status=hints["status"],
+        config_error=hints["error"],
+    )
 
 
 def controller_request(
@@ -179,9 +223,11 @@ def write_json_output(data: dict[str, Any], out_path: str | None) -> None:
         return
     target = Path(out_path).expanduser()
     target.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = target.with_name(f".{target.name}.{os.getpid()}.tmp")
     if os.name == "posix":
-        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(rendered)
     else:
-        target.write_text(rendered, encoding="utf-8")
+        tmp_path.write_text(rendered, encoding="utf-8")
+    os.replace(tmp_path, target)

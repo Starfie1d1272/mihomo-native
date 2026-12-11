@@ -393,6 +393,111 @@ class SkillScriptsTests(unittest.TestCase):
                 self.assertTrue(first["json_valid"])
                 self.assertEqual(len(first["data"]["padding"]), 2500)
 
+    def test_config_permission_denied_sets_listeners_none_and_probe_resume_merges(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cfg = Path(tmpdir) / "config.yaml"
+            cfg.write_text("listeners:\n- name: diag\n  port: 20099\n  proxy: 诊断出口\n  type: mixed\n", encoding="utf-8")
+
+            with mock.patch.object(Path, "read_text", side_effect=PermissionError("denied")):
+                hints = common.parse_local_config_hints(cfg)
+            self.assertEqual(hints["status"], "permission_denied")
+            self.assertIsNone(hints["listeners"])
+            self.assertIn("Permission denied", hints["error"])
+
+            with self.assertRaisesRegex(ValueError, "read-only ACL"):
+                probe._verify_isolated_listener(
+                    f"http://{LOOPBACK}:20099", "诊断出口", None, "permission_denied", hints["error"]
+                )
+
+            # Verify --resume and --retry-failed merge prior records and recompute unique_ips
+            out_file = Path(tmpdir) / "egress.json"
+            out_file.write_text(
+                json.dumps(
+                    {
+                        "mode": "isolated_group_egress",
+                        "group": "诊断出口",
+                        "results": [
+                            {"node": "Node-A", "ok": True, "status": 200, "elapsed_ms": 10.0, "exit_ip": "1.1.1.1", "error": None},
+                            {"node": "Node-B", "ok": False, "status": None, "elapsed_ms": 5000.0, "exit_ip": None, "error": "timed out"},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            group_name = "诊断出口"
+            encoded_path = f"/proxies/{urllib.parse.quote(group_name, safe='')}"
+            state = {"now": "REJECT"}
+            switched: list[str] = []
+
+            class ResumeHandler(BaseHTTPRequestHandler):
+                def log_message(self, *_args):
+                    pass
+
+                def do_GET(self):
+                    if self.path == "/proxies":
+                        body = json.dumps(
+                            {"proxies": {group_name: {"type": "Selector", "now": state["now"], "all": ["REJECT", "Node-A", "Node-B", "Node-C"]}}}
+                        ).encode("utf-8")
+                    elif self.path == encoded_path:
+                        body = json.dumps({"type": "Selector", "now": state["now"]}).encode("utf-8")
+                    else:
+                        self.send_response(404)
+                        self.end_headers()
+                        return
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(body)
+
+                def do_PUT(self):
+                    length = int(self.headers.get("Content-Length", "0"))
+                    target = json.loads(self.rfile.read(length).decode("utf-8"))["name"]
+                    switched.append(target)
+                    state["now"] = target
+                    self.send_response(204)
+                    self.end_headers()
+
+            def fake_get(_url, _proxy, _timeout, _ua):
+                ip = "2.2.2.2" if state["now"] == "Node-B" else "1.1.1.1"
+                return {"ok": True, "status": 200, "elapsed_ms": 12.0, "json_valid": True, "data": {"ip": ip}, "error": None}
+
+            with _MockServer(ResumeHandler) as srv:
+                args = argparse.Namespace(
+                    current_only=False,
+                    group=group_name,
+                    proxy=[f"http://{LOOPBACK}:20099"],
+                    controller=srv.url,
+                    secret_env=None,
+                    config=str(cfg),
+                    nodes=None,
+                    match=None,
+                    limit=0,
+                    url="http://example.invalid/ip",
+                    timeout=5.0,
+                    settle_ms=0,
+                    user_agent="test",
+                    resume=True,
+                    retry_failed=True,
+                    out=str(out_file),
+                )
+                with mock.patch.object(probe, "_http_get_full", side_effect=fake_get):
+                    merged, rc = probe.exec_egress(args)
+            self.assertEqual(rc, 0)
+            self.assertTrue(merged["completed"])
+            self.assertTrue(merged["restored"])
+            self.assertEqual(state["now"], "REJECT")
+            # Node-A was already ok -> skipped; Node-B (failed) and Node-C (untested) were probed + REJECT restored
+            self.assertEqual(switched, ["Node-B", "Node-C", "REJECT"])
+            self.assertEqual(merged["tested_count"], 3)
+            self.assertEqual(merged["resolved_count"], 3)
+            self.assertEqual(
+                merged["unique_ips"],
+                [
+                    {"ip": "1.1.1.1", "count": 2, "nodes": ["Node-A", "Node-C"]},
+                    {"ip": "2.2.2.2", "count": 1, "nodes": ["Node-B"]},
+                ],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

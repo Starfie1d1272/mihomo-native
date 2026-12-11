@@ -33,6 +33,7 @@ Never switch the user's daily main proxy groups (`国外流量`, `全网优选`,
     --limit 3 \
     --out "$TMPDIR/egress.json"
   ```
+- **Large batches & resumability**: For large node pools, run Stage 1 with `--out` in a long-running or background command so outer tool timeouts do not discard progress. `probe.py egress` atomically checkpoints progress to `--out` every 5 nodes and on exit/signal; resume an interrupted run with `--resume --out "$TMPDIR/egress.json"`, or re-test failed/untested nodes into the same merged `unique_ips` set with `--retry-failed --out "$TMPDIR/egress.json"` before running Stage 2.
 - A failed or timed-out check on one IP-echo URL only proves that request failed (`ok: false`)—never label the node permanently dead.
 
 ### Stage 2: Deduplicate Public IPs & Query Intelligence APIs Separately
@@ -52,6 +53,9 @@ Never switch the user's daily main proxy groups (`国外流量`, `全网优选`,
 
 ## 3. Evidence & Scoring Discipline
 
+- **Same exit IP != same transport path**: Multiple nodes resolving to the same public exit IP (or `/24` subnet) can still have distinct entry points, transit routes, congestion profiles, and failure domains. Never recommend deleting or hiding routes solely for exit-IP deduplication, and do not equate `/24` concentration with a single shared failure domain.
+- **Distinguish flat-rate vs. metered billing**: Remaining quota percentage is not marginal cost. Never recommend shifting bulk traffic onto pay-as-you-go / metered plans just because their remaining balance percentage is high.
+- **Separate statistical units & exact coverage**: Report reachability/availability per **node**, and IP risk/reputation per **unique public IP**. Always state exact queried coverage (`json_ok / total_queried`) without extrapolating unqueried IPs into the reported denominator or numerator.
 - **ASN / Hosting != Abuse**: Datacenter IPs (such as AWS) are not automatically low quality. Different databases measure different risk attributes and are not official platform risk-control verdicts—for example, `api.ipquery.io` assigns `Hosting = 0` risk score while `ipnet.coffee` deducts purity points for datacenter/server rDNS attributes even when all DNSBL checks are 0.
 - **HTTP status != Account or region eligibility**: Unauthenticated `200`, `401`, or `405` responses from an AI endpoint do not prove the region or IP is accepted for logged-in use.
 - **No fabricated composite scores**: Report each source's raw score, deduction factors/flags, and exact coverage (`json_ok` / `total`). Keep missing, timed-out, or blocked fields explicitly as unknown / unavailable—never default missing risk flags to `false` or `0`.

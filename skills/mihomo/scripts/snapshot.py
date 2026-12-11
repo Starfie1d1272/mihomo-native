@@ -79,59 +79,82 @@ def _summarize_connections(conn_payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _summarize_rules(rules_payload: dict[str, Any]) -> dict[str, Any]:
+    rules = rules_payload.get("rules") or []
+    type_counts: Counter[str] = Counter()
+    target_counts: Counter[str] = Counter()
+    for rule in rules:
+        if not isinstance(rule, dict):
+            continue
+        type_counts[str(rule.get("type") or "UNKNOWN")] += 1
+        target_counts[str(rule.get("proxy") or "UNKNOWN")] += 1
+    return {
+        "total": len(rules),
+        "by_type": dict(type_counts.most_common()),
+        "top_targets": [{"target": k, "count": v} for k, v in target_counts.most_common(15)],
+    }
+
+
 def collect_snapshot(
     controller: str | None = None,
     secret_env: str | None = "MIHOMO_SECRET",
     config_path: str | None = None,
     timeout: float = 5.0,
     include_nodes: bool = False,
+    include_rules: bool = False,
 ) -> dict[str, Any]:
-    base_url, secret, resolved_cfg, listeners = _common.resolve_controller(
+    ctx = _common.resolve_controller(
         controller=controller, secret_env=secret_env, config_path=config_path
     )
     errors: dict[str, str] = {}
+    if ctx.config_error:
+        errors["config"] = ctx.config_error
 
     # Fail fast on unreachable or unauthorized controller to avoid cascading timeouts.
-    ver_status, ver_data, ver_err = _common.controller_request(base_url, "GET", "/version", secret, timeout=timeout)
+    ver_status, ver_data, ver_err = _common.controller_request(
+        ctx.base_url, "GET", "/version", ctx.secret, timeout=timeout
+    )
     if ver_status != 200:
         reason = "auth_failed" if ver_status in {401, 403} else "unreachable"
         errors["version"] = f"{reason}: {ver_err or f'HTTP {ver_status}'}"
         return {
             "controller": {
-                "url": base_url,
+                "url": ctx.base_url,
                 "reachable": False,
                 "auth_failed": ver_status in {401, 403},
-                "secret_used": bool(secret),
-                "config_path": str(resolved_cfg) if resolved_cfg else None,
+                "secret_used": bool(ctx.secret),
+                "config_path": str(ctx.config_path) if ctx.config_path else None,
+                "config_status": ctx.config_status,
             },
             "version": {"version": None, "meta": None, "is_smart": False},
             "configs": None,
-            "listeners": listeners,
+            "listeners": ctx.listeners,
             "groups": [],
             "providers": [],
             "smart_weights": None,
             "connections_summary": None,
+            "rules_summary": None,
             "errors": errors,
         }
 
     version_str = ver_data.get("version") if isinstance(ver_data, dict) else None
     is_smart = bool(version_str and "smart" in version_str.lower())
 
-    _, cfg_data, cfg_err = _common.controller_request(base_url, "GET", "/configs", secret, timeout=timeout)
+    _, cfg_data, cfg_err = _common.controller_request(ctx.base_url, "GET", "/configs", ctx.secret, timeout=timeout)
     if cfg_err:
         errors["configs"] = cfg_err
 
-    _, prx_data, prx_err = _common.controller_request(base_url, "GET", "/proxies", secret, timeout=timeout)
+    _, prx_data, prx_err = _common.controller_request(ctx.base_url, "GET", "/proxies", ctx.secret, timeout=timeout)
     if prx_err:
         errors["proxies"] = prx_err
 
-    _, prv_data, prv_err = _common.controller_request(base_url, "GET", "/providers/proxies", secret, timeout=timeout)
+    _, prv_data, prv_err = _common.controller_request(ctx.base_url, "GET", "/providers/proxies", ctx.secret, timeout=timeout)
     if prv_err:
         errors["providers"] = prv_err
 
     smart_weights: dict[str, Any] | None = None
     if is_smart:
-        w_status, w_data, w_err = _common.controller_request(base_url, "GET", "/group/weights", secret, timeout=timeout)
+        w_status, w_data, w_err = _common.controller_request(ctx.base_url, "GET", "/group/weights", ctx.secret, timeout=timeout)
         if w_err and w_status != 404:
             errors["smart_weights"] = w_err
         elif isinstance(w_data, dict):
@@ -140,9 +163,17 @@ def collect_snapshot(
                 "weights": w_data,
             }
 
-    _, conn_data, conn_err = _common.controller_request(base_url, "GET", "/connections", secret, timeout=timeout)
+    _, conn_data, conn_err = _common.controller_request(ctx.base_url, "GET", "/connections", ctx.secret, timeout=timeout)
     if conn_err:
         errors["connections"] = conn_err
+
+    rules_summary: dict[str, Any] | None = None
+    if include_rules:
+        _, rules_data, rules_err = _common.controller_request(ctx.base_url, "GET", "/rules", ctx.secret, timeout=timeout)
+        if rules_err:
+            errors["rules"] = rules_err
+        elif isinstance(rules_data, dict):
+            rules_summary = _summarize_rules(rules_data)
 
     cfg_summary: dict[str, Any] | None = None
     if isinstance(cfg_data, dict):
@@ -160,11 +191,12 @@ def collect_snapshot(
 
     return {
         "controller": {
-            "url": base_url,
+            "url": ctx.base_url,
             "reachable": True,
             "auth_failed": False,
-            "secret_used": bool(secret),
-            "config_path": str(resolved_cfg) if resolved_cfg else None,
+            "secret_used": bool(ctx.secret),
+            "config_path": str(ctx.config_path) if ctx.config_path else None,
+            "config_status": ctx.config_status,
         },
         "version": {
             "version": version_str,
@@ -172,11 +204,12 @@ def collect_snapshot(
             "is_smart": is_smart,
         },
         "configs": cfg_summary,
-        "listeners": listeners,
+        "listeners": ctx.listeners,
         "groups": _summarize_groups(prx_data, include_nodes) if isinstance(prx_data, dict) else [],
         "providers": _summarize_providers(prv_data) if isinstance(prv_data, dict) else [],
         "smart_weights": smart_weights,
         "connections_summary": _summarize_connections(conn_data) if isinstance(conn_data, dict) else None,
+        "rules_summary": rules_summary,
         "errors": errors,
     }
 
@@ -190,6 +223,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", help="Optional local Mihomo config.yaml path")
     parser.add_argument("--timeout", type=float, default=5.0, help="Per-request timeout seconds (default: 5.0)")
     parser.add_argument("--include-nodes", action="store_true", help="Include full node lists per group")
+    parser.add_argument("--include-rules", action="store_true", help="Include compact /rules summary counts")
     parser.add_argument("--out", help="Write JSON output to file (mode 0600 on POSIX)")
     args = parser.parse_args(argv)
 
@@ -199,6 +233,7 @@ def main(argv: list[str] | None = None) -> int:
         config_path=args.config,
         timeout=args.timeout,
         include_nodes=args.include_nodes,
+        include_rules=args.include_rules,
     )
     _common.write_json_output(result, args.out)
     return 0 if result["controller"]["reachable"] else 1

@@ -10,7 +10,7 @@
 
 ## Install & Validate
 
-1. Create `C:\ProgramData\mihomo\` and restrict its NTFS permissions so only `Administrators` and `SYSTEM` can read/write `config.yaml` (which contains subscription URLs and optional controller secret). Back up any existing `config.yaml` first.
+1. Create `C:\ProgramData\mihomo\` and restrict its NTFS permissions to `SYSTEM` and `Administrators` (full control), while granting the installing device owner read-only `(R)` on `config.yaml` so local unprivileged diagnostics can inspect active `listeners` without running agents as Administrator. Back up any existing `config.yaml` first.
 2. Place the following files in `C:\ProgramData\mihomo\` (WinSW bundled mode automatically loads the XML matching the `.exe` basename):
    - `mihomo.exe`
    - `mihomo-winsw.exe` (WinSW x64 binary, renamed)
@@ -19,10 +19,12 @@
    - `BundleMRS.7z` (optional, for offline cold start; subscription providers still need initial fetch capability or an existing cache)
    - `ui/` (optional, pre-staged Zashboard static assets if offline cold start is needed or `/ui/` is not auto-populated)
 
-3. In an elevated PowerShell window, validate the candidate config **before** replacing `config.yaml` or starting the service, then move it into place:
+3. In an elevated PowerShell window, set the owner read-only ACL on `config.yaml.new` (set `$OwnerUser` to your desktop login account if you elevated with a separate admin account), validate the candidate config **before** replacing `config.yaml` or starting the service, then move it into place:
 
    ```powershell
    cd C:\ProgramData\mihomo
+   $OwnerUser = $env:USERNAME
+   icacls .\config.yaml.new /inheritance:r /grant:r "SYSTEM:(F)" "Administrators:(F)" "${OwnerUser}:(R)"
    .\mihomo.exe -t -d C:\ProgramData\mihomo -f .\config.yaml.new
    if ($LASTEXITCODE -eq 0) {
        Move-Item -Force .\config.yaml.new .\config.yaml
@@ -41,7 +43,7 @@
 
 - **Native PowerShell & paths**: Prefer native PowerShell with native absolute paths and UTF-8 output for Windows services, ACLs, registry, and filesystem operations; avoid passing MSYS/Git Bash `/tmp` paths to native Windows executables.
 - **Privilege scoping & UAC**: Keep prep steps (clone, download, render) unprivileged, and batch authorized privileged install steps under normal UAC to minimize repeated prompts—do not run coding agents permanently as Administrator.
-- **Restricted NTFS ACLs**: Non-elevated reads of `config.yaml`, caches, or WinSW logs returning Access Denied are expected when `C:\ProgramData\mihomo\` is restricted to `SYSTEM` and `Administrators` (inherited ACLs propagate without needing recursive resets). Prefer the Controller API for runtime checks, and elevate on demand when reading redacted logs.
+- **Restricted NTFS ACLs**: Keep `C:\ProgramData\mihomo\` restricted to `SYSTEM` and `Administrators` (full control) while granting the desktop owner read-only `(R)` on `config.yaml` (applied to `config.yaml.new` before atomic `Move-Item -Force`). Non-elevated reads of caches or WinSW logs returning Access Denied are still expected—prefer the Controller API and bundled scripts for routine checks, and elevate on demand when reading redacted logs.
 - **Migrating legacy clients**: Enumerate and stop/disable the previous client's GUI, core process, TUN, system proxy, Windows services, scheduled tasks, and startup entries (for example, Clash Verge Rev's service and scheduled task), recording original startup types and keeping the installation intact for rollback. Note that MSIX-packaged / sandboxed tools (or Store-installed shells) may redirect `%APPDATA%` / `%LOCALAPPDATA%` writes to `Packages\<PFN>\LocalCache\Roaming`, so verify the active client's real data directory via its running process or Controller API rather than assuming `%APPDATA%` is shared. Remind the user not to launch the legacy GUI's TUN or system proxy concurrently.
 - **Zashboard 404**: If `/ui/` returns 404 while the Controller responds, follow the UI recovery workflow in `skills/mihomo/SKILL.md` (`POST /upgrade/ui` first, then manual Zashboard `gh-pages` extraction—no core restart needed).
 

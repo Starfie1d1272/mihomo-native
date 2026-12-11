@@ -77,6 +77,7 @@ Once product choices and any genuine blockers are resolved, proceed directly thr
 
 Follow `deploy/{platform}/README.md` (`linux`, `macos`, `windows`, or `openclash`) and `deploy/core-selection.md`:
 - **Execute authorized actions directly**: execute privileged steps via native OS authorization (`sudo`/Polkit, macOS `osascript ... with administrator privileges`, Windows UAC) using restricted staging dirs—only ask the user to run commands manually when genuinely blocked. Never ask for admin passwords or passwordless `sudo`.
+- **Desktop config permission model**: on desktop deployments (`macos`, `linux`, `windows`), keep deployed `config.yaml` write-owned by `root`/`SYSTEM` (`0600` or restricted NTFS) while granting a read-only ACL to the specific device owner on `config.yaml.new` before atomic replacement (per `deploy/{platform}/README.md`) so unprivileged local diagnostics (`snapshot.py` / `probe.py`) work without `0644` or elevating agents. Leave OpenClash router permissions unchanged.
 - Keep binary, config, and service definition aligned; back up all three before switching cores; keep the deployed filename stable (`config.yaml`) so `cache.db` persists.
 - Stop conflicting TUN/DNS managers (and disable legacy client auto-start services/tasks) before activating Mihomo, keeping them installed until live verification passes. Warn before a brief network cutover, batch privileged steps, and confirm before interrupting an active remote session.
 - On OpenClash, preserve firewall/Dnsmasq/LAN bypass/DHCP settings and inspect OpenClash's generated runtime YAML.

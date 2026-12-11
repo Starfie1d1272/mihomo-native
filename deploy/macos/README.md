@@ -10,12 +10,14 @@
 ## Install & Validate
 
 1. Create `/Library/Application Support/mihomo` (and place `BundleMRS.7z` inside if needed for offline cold start). If migrating an existing config, back it up first.
-2. Copy your candidate config as `config.yaml.new` with `0600` permissions, validate it with your **target** binary (`/usr/local/bin/mihomo` or `/usr/local/bin/mihomo-smart` matching `ProgramArguments` in the plist) **before** replacing the live config, then move it into place:
+2. Copy your candidate config as `config.yaml.new` with `0600` `root:wheel` permissions plus a read-only ACL for the device owner (so local unprivileged diagnostics can inspect active `listeners` without `0644` or `sudo`), validate it with your **target** binary (`/usr/local/bin/mihomo` or `/usr/local/bin/mihomo-smart` matching `ProgramArguments` in the plist) **before** replacing the live config, then move it into place atomically:
 
    ```bash
    MIHOMO_BIN=/usr/local/bin/mihomo  # or /usr/local/bin/mihomo-smart for core: smart
+   OWNER_USER="${SUDO_USER:-$USER}"
    sudo install -d -m 755 "/Library/Application Support/mihomo"
    sudo install -m 600 dist/macos.yaml "/Library/Application Support/mihomo/config.yaml.new"
+   sudo chmod +a "user:${OWNER_USER} allow read" "/Library/Application Support/mihomo/config.yaml.new"
    sudo "$MIHOMO_BIN" -t -d "/Library/Application Support/mihomo" -f "/Library/Application Support/mihomo/config.yaml.new" && \
      sudo mv -f "/Library/Application Support/mihomo/config.yaml.new" "/Library/Application Support/mihomo/config.yaml"
    ```
@@ -30,6 +32,7 @@ sudo launchctl kickstart -k system/com.mihomo.daemon
 
 ## macOS Operational Notes
 
+- **Config ownership & read-only ACL**: Keep `/Library/Application Support/mihomo/config.yaml` owned by `root:wheel` (`0600`) for write protection while granting the device owner a read-only ACL (`chmod +a "user:${OWNER_USER} allow read"` on `config.yaml.new` before atomic `mv -f`) so unprivileged diagnostic scripts (`snapshot.py` / `probe.py`) can verify active listeners without opening `0644` or using passwordless `sudo`.
 - **Non-TTY elevation**: Coding agents without an interactive TTY can request macOS native administrator authorization via `osascript -e 'do shell script "..." with administrator privileges'` (stage scripts in a restricted directory; never modify `sudoers` or ask for the user's password).
 - **Root vs. user GUI context**: Do not launch user GUI apps as root. When an elevated workflow must interact with a user-session app (such as quitting Clash Verge cleanly), dispatch in the user's session via `launchctl asuser <uid> sudo -u <user> ...`.
 - **Inspecting legacy clients**: Check live runtime config and Controller API state (not only raw profile YAML); elevate on demand when reading protected runtime directories.
