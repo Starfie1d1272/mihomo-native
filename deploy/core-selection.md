@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | **Upstream** | [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases) (stable releases) | [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (rolling Alpha-Smart) |
 | **Region selection** | `url-test` (active latency probe with `tolerance: 50`) | `smart` (live connection success, latency, throughput, target/ASN affinity, failure penalty) |
-| **Recommended for** | Small (`<= 5` auto nodes) or pure-manual/self-hosted pools, predictable latency selection, or official stable / package-manager updates | Automatic pools with `> 5` nodes overall or `> 3` per region, multi-provider setups where probe latency diverges from real throughput, `policy-priority` weighting, or OpenClash gateways |
+| **Recommended for** | Small (`<= 5` auto nodes) or pure-manual/self-hosted pools, predictable latency selection, or official stable / package-manager updates | Automatic pools with `> 5` nodes overall or `> 3` per region, multi-provider setups where probe latency diverges from real throughput, or `policy-priority` weighting |
 | **Renderer fallback (if omitted)** | `kind: client` (backward-compatible default) | `kind: gateway` (backward-compatible default) |
 | **Maintenance** | Distro package managers (`pacman`, `brew`) or official releases | Upstream Alpha packages/binaries (tracked separately from official releases) |
 | **Extra runtime state** | `cache.db` (selected nodes & Fake-IP) | Shared `cache.db` (Smart stats) + auto-downloaded `<HomeDir>/ASN.mmdb` when `prefer-asn: true` |
