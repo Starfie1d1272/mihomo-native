@@ -4,7 +4,8 @@ Load this reference on demand when performing global routing audits, node re-all
 
 ## 1. Routing & Architecture Evaluation Guardrails
 
-- **Start with `scripts/snapshot.py`**: Capture runtime state in one read-only call instead of chaining dozens of ad-hoc `curl` commands. Never run unsolicited healthchecks across metered `manual` or `reserve` providers.
+- **Start with `scripts/snapshot.py`**: Run `python3 scripts/snapshot.py` from the Skill root directory to capture runtime state in one read-only call instead of chaining dozens of ad-hoc `curl` commands. Never run unsolicited healthchecks across metered `manual` or `reserve` providers.
+- **Full configuration reassessment**: For a full configuration review, compare the active configuration, private personal baseline, actual node inventory, billing roles, and user goals. Reuse the recommendation-first workflow in `AGENTS.md` and `deploy/core-selection.md` to reassess core choice, automatic/manual pools, regional groups, service routing, and fixed exits. Recommend changes with evidence; apply them only when requested.
 - **Respect user design intent**:
   - `manual` / `reserve` node pools exposed in a `select` group provide intentional user optionality—they do **not** generate automatic traffic and are not a leak or defect.
   - A `fixed-egress` listener bound to a `select` group gives the user an independent, user-controlled exit (as opposed to an unchangeable hardcoded node). Do not recommend removing selectable groups unless the user asks to lock them down or reports real misclicks/billing leakage.
@@ -19,39 +20,39 @@ Load this reference on demand when performing global routing audits, node re-all
 
 ## 2. Two-Stage Node & IP Quality Methodology
 
-Never switch the user's daily main proxy groups (`国外流量`, `全网优选`, `PROXY`, `GLOBAL`) during batch checks, and never write ad-hoc scripts that slice JSON responses or omit `try/finally` restoration. Use `scripts/probe.py` in two decoupled stages:
+Never switch the user's daily main proxy groups (`国外流量`, `全网优选`, `PROXY`, `GLOBAL`) during batch checks, and never write ad-hoc scripts that slice JSON responses or skip state restoration. Use `scripts/probe.py` (resolved relative to the Skill root) in two decoupled stages:
 
-### Stage 1: Identify Exit IPs Over an Isolated Channel
+### Stage 1: Identify Public Exit IPs Over an Isolated Channel
 
-- **Physical prerequisite**: Switching nodes without disrupting daily traffic requires an **isolated, user-authorized `Selector` group paired with its own loopback proxy port** (e.g. a dedicated `fixed-egress` listener). If no isolated exit exists, stop and ask the user whether to check only current exits (`probe.py egress --current-only`) or temporarily authorize a specific group.
-- Run a small 2–3 node preflight first (`--limit 3`), saving full JSON to a temporary file (`--out /tmp/egress.json`):
+- **Physical prerequisite**: Batch node switching requires a **verified isolated `Selector` group paired with its own loopback `listener` port** in the active Mihomo config (`probe.py egress` verifies both `Selector` type and `listener.port <-> listener.proxy` binding before switching, and performs best-effort restoration + state verification on exit). If no isolated listener exists, use `probe.py egress --current-only` or stop and ask the user.
+- Run a small 2–3 node preflight first (`--limit 3`), saving full JSON to a private temp file:
   ```bash
-  python3 skills/mihomo/scripts/probe.py egress \
+  python3 scripts/probe.py egress \
     --group "<isolated-group>" \
     --proxy "http://127.0.0.1:<port>" \
     --limit 3 \
-    --out /tmp/egress.json
+    --out "$TMPDIR/egress.json"
   ```
 - A failed or timed-out check on one IP-echo URL only proves that request failed (`ok: false`)—never label the node permanently dead.
 
-### Stage 2: Deduplicate Public IPs & Query Intelligence APIs Directly
+### Stage 2: Deduplicate Public IPs & Query Intelligence APIs Separately
 
-- Once Stage 1 restores the isolated group, multiple nodes sharing the same exit IP are already deduplicated in `unique_ips`.
-- Query candidate IP intelligence APIs directly by IP without holding any node switch open:
+- Once Stage 1 restores and verifies the isolated group, multiple nodes sharing the same public exit IP are deduplicated in `unique_ips`.
+- Query candidate IP intelligence APIs by public IP without holding any node switch open (by default uses the system network path; pass `--proxy` only if you want a specific stable exit):
   ```bash
-  python3 skills/mihomo/scripts/probe.py query \
-    --from-egress /tmp/egress.json \
+  python3 scripts/probe.py query \
+    --from-egress "$TMPDIR/egress.json" \
     --endpoint ipquery="https://api.ipquery.io/{ip}" \
     --endpoint ipnet="https://ipnet.coffee/api/v1/ip/{ip}" \
     --limit 3 \
-    --out /tmp/ip_intel.json
+    --out "$TMPDIR/ip_intel.json"
   ```
-- Preflight before scaling: Check coverage on 2–3 representative IPs first. Drop endpoints that return 403/Cloudflare challenges, 429, or TLS errors from the current network rather than hammering them or trying to bypass rate limits.
-- Clean up temporary `/tmp/*.json` files after reporting.
+- Preflight before scaling: Check coverage on 2–3 representative IPs first. Drop endpoints that return 403/Cloudflare challenges, 429, or TLS errors rather than hammering them or trying to bypass rate limits.
+- Clean up temporary JSON files after reporting.
 
 ## 3. Evidence & Scoring Discipline
 
-- **ASN / Hosting != Abuse**: Datacenter IPs (such as AWS) are not automatically low quality. Different databases measure different things—for example, `api.ipquery.io` assigns `Hosting = 0` risk score while `ipnet.coffee` deducts purity points for datacenter/server rDNS attributes even when all DNSBL checks are 0.
+- **ASN / Hosting != Abuse**: Datacenter IPs (such as AWS) are not automatically low quality. Different databases measure different risk attributes and are not official platform risk-control verdicts—for example, `api.ipquery.io` assigns `Hosting = 0` risk score while `ipnet.coffee` deducts purity points for datacenter/server rDNS attributes even when all DNSBL checks are 0.
 - **HTTP status != Account or region eligibility**: Unauthenticated `200`, `401`, or `405` responses from an AI endpoint do not prove the region or IP is accepted for logged-in use.
 - **No fabricated composite scores**: Report each source's raw score, deduction factors/flags, and exact coverage (`json_ok` / `total`). Keep missing, timed-out, or blocked fields explicitly as unknown / unavailable—never default missing risk flags to `false` or `0`.
 

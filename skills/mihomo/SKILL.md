@@ -2,7 +2,7 @@
 name: mihomo
 description: Inspect, troubleshoot, control, and maintain Mihomo-based proxy setups—both generic Mihomo GUI/router clients (Clash Verge Rev, Clash Party, FlClash, OpenClash) and native deployments managed by mihomo-native. Use when checking proxy status, DNS resolution, rule matches, AI egress, hung connections, slow downloads, or updating Mihomo configs.
 license: MIT
-compatibility: Requires an agent with local terminal access and access to the active Mihomo controller for runtime operations.
+compatibility: Requires an agent with local terminal access and access to the active Mihomo controller for runtime operations. Optional bundled helper scripts require Python 3.10+ (core Controller operations do not require Python).
 ---
 
 # Mihomo Ops & Diagnostics
@@ -19,9 +19,11 @@ Operational skill for diagnosing, controlling, and maintaining any Mihomo-based 
 
 ## Bundled Scripts & References
 
-- **Read-only runtime snapshot (`scripts/snapshot.py`)**: Prefer running `python3 skills/mihomo/scripts/snapshot.py` (stdlib-only, zero mutations/healthchecks, no secret output) to collect version, configs, listeners, groups, providers, Smart weights, and active connection summaries in one call instead of chaining dozens of `curl` commands.
-- **Safe isolated egress & IP lookups (`scripts/probe.py`)**: Use `probe.py egress` (requires an isolated, explicitly authorized `Selector` group + dedicated proxy port, refuses main groups, restores original node on `finally`/SIGINT) and `probe.py query` (deduplicated direct IP lookups without truncating JSON) instead of writing ad-hoc sweep scripts.
-- **On-demand evaluation guide (`references/assessment.md`)**: Load this file when performing global routing audits, node re-allocation, or node/IP quality evaluations (covers user-intent boundaries, Smart weight interpretation, two-stage IP probing, optional IP API references, and official AI region links). Skip it for routine node switches or single-connection troubleshooting.
+Resolve the paths below relative to this Skill's installed root directory (bundled scripts require Python 3.10+; without Python, fall back to direct Controller API calls):
+
+- **Read-only runtime snapshot (`scripts/snapshot.py`)**: Prefer `python3 scripts/snapshot.py` (stdlib-only, zero mutations/healthchecks, fail-fast, no secret output) over chaining dozens of `curl` calls.
+- **Safe isolated egress & IP lookups (`scripts/probe.py`)**: Use `python3 scripts/probe.py egress` (verifies `Selector` type + `listener.port <-> group` binding, ignores `NO_PROXY`, performs best-effort restore + verification) and `python3 scripts/probe.py query` (deduplicated public-IP lookups without truncating JSON).
+- **On-demand evaluation guide (`references/assessment.md`)**: Load when performing global routing audits, configuration reassessment, or node/IP quality checks. Skip for routine node switches or single-connection troubleshooting.
 
 ## Track A: Generic Mihomo Clients (Clash Verge Rev, Clash Party, FlClash, OpenClash)
 
