@@ -22,7 +22,7 @@ Already using **Clash Verge Rev, Clash Party (Mihomo Party), FlClash, or OpenCla
 npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 ```
 
-> Without Node.js, copy [`skills/mihomo/SKILL.md`](./skills/mihomo/SKILL.md) into `mihomo/SKILL.md` under your agent's global skills directory.
+> Without Node.js, copy the entire [`skills/mihomo/`](./skills/mihomo/) directory (including `SKILL.md`, `scripts/`, and `references/`) into `mihomo/` under your agent's global skills directory.
 
 **What you can ask your agent right away:**
 - "Check which egress node ChatGPT is using right now and whether UDP guards are active."
@@ -72,7 +72,7 @@ flowchart LR
   - **Pure-manual / self-hosted nodes**: Setting `roles.automatic: []` emits zero hidden auto groups and zero background probes; `国外流量` selects your nodes directly.
   - **Opt-in advanced features**: Enable `regions`, `services` (merged `ai` or split `claude` / `openai` / `google` / `ai-general` / `youtube` / `tiktok`), conditional AI UDP guards, `fixed-egress` per-app loopback listeners, native `extra-proxy-groups`, native `dialer-proxy` chains, and `core: smart` whenever needed.
 - **Strict auto-probe isolation**: `manual` / `reserve`-only providers must keep `health-check.enable: false`, enforced statically by `render.py` and unit tests.
-- **Dual-core support**: Supports both official [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases) (`core: standard`, ideal for small/manual pools or package-manager updates) and [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (`core: smart`, adaptive routing for larger or multi-provider pools)—chosen per device with one line (`render.py` retains backward-compatible client `standard` / gateway `smart` fallbacks when `core` is omitted; see [`deploy/core-selection.md`](./deploy/core-selection.md)).
+- **Dual-core support**: Supports both official [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases) (`core: standard`, ideal for small/manual pools or package-manager updates) and [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (`core: smart`, adaptive routing for larger or multi-provider pools)—chosen per device with one line (`render.py` uses backward-compatible client `standard` / gateway `smart` fallbacks only when both device-level and top-level `core` are omitted; see [`deploy/core-selection.md`](./deploy/core-selection.md)).
 - **Clean multi-device sync**: Public templates stay completely separate from private subscriptions/secrets; track your personal `devices.local.yaml` in a private Git repo (see [`deploy/multi-device.md`](./deploy/multi-device.md)).
 
 ## Manual Setup & Platform Guides

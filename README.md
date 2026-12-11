@@ -22,7 +22,7 @@
 npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 ```
 
-> 不使用 Node.js 时，将 [`skills/mihomo/SKILL.md`](./skills/mihomo/SKILL.md) 复制到你的 Agent 全局 Skills 目录下的 `mihomo/SKILL.md` 子目录中即可。
+> 不使用 Node.js 时，将完整的 [`skills/mihomo/`](./skills/mihomo/) 目录（含 `SKILL.md`、`scripts/` 与 `references/`）复制到你的 Agent 全局 Skills 目录下的 `mihomo/` 子目录中即可。
 
 **装完后，你可以直接让 Agent 做这些事：**
 - 「帮我看看 ChatGPT 现在走的哪个出口，有没有触发 UDP 守卫？」
@@ -72,7 +72,7 @@ flowchart LR
   - **纯手动 / 自建节点**：`roles.automatic: []` 时零隐藏自动组、零后台探活，`国外流量` 直接选用你的节点。
   - **进阶按需开启**：随时在私有配置中启用按需 `regions` 地区优选、独立 `services`（合并 `ai` 或拆分 `claude` / `openai` / `google` / `ai-general` / `youtube` / `tiktok`）、条件 UDP 守卫、`fixed-egress` 指定软件独立固定出口、`extra-proxy-groups`、原生 `dialer-proxy` 链式落地与 `core: smart`。
 - **严格的自动探活隔离**：按量计费或手动独享的 `manual` / `reserve` 订阅强制禁用健康检查，`render.py` 与单元测试静态拦截角色越界、端口冲突与直接探活泄露。
-- **双内核按需选用**：同时支持官方稳定版 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases)（`core: standard`，适合小规模/纯手选节点池或包管理器维护）与 [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha)（`core: smart`，适合多节点/多机场自适应选路），各设备按需单行切换（省略时渲染器仍保留客户端 `standard` / 网关 `smart` 的兼容兜底，详见 [`deploy/core-selection.md`](./deploy/core-selection.md)）。
+- **双内核按需选用**：同时支持官方稳定版 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases)（`core: standard`，适合小规模/纯手选节点池或包管理器维护）与 [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha)（`core: smart`，适合多节点/多机场自适应选路），各设备按需单行切换（设备和顶层均未设置 `core` 时，渲染器才采用客户端 `standard` / 网关 `smart` 的兼容默认值，详见 [`deploy/core-selection.md`](./deploy/core-selection.md)）。
 - **换机无痛复用**：公共规则策略与个人订阅/私钥彻底物理隔离，支持将个人 `devices.local.yaml` 独立放入私有 Git 仓库同步多端（详见 [`deploy/multi-device.md`](./deploy/multi-device.md)）。
 
 ## 手动部署与进阶文档

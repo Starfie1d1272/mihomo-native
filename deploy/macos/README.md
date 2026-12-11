@@ -43,8 +43,7 @@ sudo launchctl kickstart -k system/com.mihomo.daemon
 ## Verify
 
 1. Open Zashboard at [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) and verify your configured visible groups, loaded providers, and logs (`/var/log/mihomo.stdout.log` / `/var/log/mihomo.stderr.log`).
-2. Before retiring any existing GUI client (such as Clash Verge Rev), verify all items in this `dns-mode: native` checklist:
-   - **TUN DNS registration**: `scutil --dns` shows Mihomo's TUN DNS registered on the active network service and DNS/HTTP requests resolve normally.
+2. Complete immediate checks now (TUN DNS registration via `scutil --dns`, real DNS/HTTP resolution, and disabling legacy GUI auto-start while keeping it installed for rollback). Verify environment-dependent items when conditions arise—mark unverified items as pending rather than blocking normal delivery or claiming them verified:
    - **Clean DNS restoration**: After stopping (`launchctl bootout`), `scutil --dns` cleanly restores the original DHCP/manual DNS servers.
    - **Sleep / wake cycle**: Lid-close sleep and wake recovers TUN routing and DNS automatically without restarting the daemon.
    - **Wi-Fi / interface switch**: Switching Wi-Fi networks or docking/undocking Ethernet preserves connectivity and updates upstream DHCP DNS.
@@ -52,7 +51,7 @@ sudo launchctl kickstart -k system/com.mihomo.daemon
 
 ## Update
 
-- **Config template or private settings**: pull updates (`git pull --ff-only`), re-run `render.py --devices <private-spec> --target macos`, follow the candidate validation and replacement steps above, then run `sudo launchctl kickstart -k system/com.mihomo.daemon`.
+- **Config template or private settings**: pull updates (`git pull --ff-only`) and re-run `render.py --devices <private-spec> --target macos`. If the effective configuration changed (or runtime state requires a reload), follow the candidate validation, ACL, and atomic replacement steps above and run `sudo launchctl kickstart -k system/com.mihomo.daemon`; skip replacing and restarting when unchanged.
 - **Mihomo binary or core switch**: back up `config.yaml`, the previous binary, and `com.mihomo.daemon.plist`, stage and validate the candidate config with the target binary, replace the binary (from Homebrew/official releases for Standard or `Prerelease-Alpha` for Smart—never overwrite Smart with official `release`), then restart via `kickstart -k` (or `bootout` + `bootstrap` + `kickstart -k` if `com.mihomo.daemon.plist` changed).
 
 ## Service Control

@@ -72,7 +72,7 @@ cd ~/GitHub/mihomo-native
 .venv/bin/python render.py --devices ../mihomo-private/devices.local.yaml --target linux
 ```
 
-Validate with `mihomo -t`, copy to your Mihomo HomeDir, and reload or restart the service. Note that Git does not preserve `0600` file permissions—run `chmod 600 devices.local.yaml` after cloning your private repo on a new machine.
+Follow the corresponding platform deployment guide (`deploy/{platform}/README.md`) to validate with `mihomo -t`, preserve the owner read-only ACL during atomic replacement, and reload or restart only when the effective configuration or runtime state requires it. Note that Git does not preserve `0600` file permissions—run `chmod 600 devices.local.yaml` after cloning your private repo on a new machine.
 
 ### OpenClash Gateways (Central Render)
 

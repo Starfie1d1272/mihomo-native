@@ -51,11 +51,11 @@
 ## Verify
 
 1. Open Zashboard at [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) and verify your configured visible groups, loaded providers, and active TUN routing.
-2. Confirm DNS resolution, domestic direct downloads, AI egress, and actual service auto-start after a full Windows reboot before retiring any previous GUI client (do not claim auto-start is verified prior to rebooting).
+2. Confirm immediate checks now (DNS resolution, domestic direct downloads, AI egress, and disabling legacy GUI auto-start while keeping it installed for rollback). Report full reboot auto-start as pending until the next normal Windows reboot (do not claim auto-start is verified prior to rebooting, and do not block normal delivery).
 
 ## Update
 
-- **Config template or private settings**: pull updates (`git pull --ff-only`), re-run `render.py --devices <private-spec> --target windows`, follow the candidate validation and replacement steps above, then run `.\mihomo-winsw.exe restart`.
+- **Config template or private settings**: pull updates (`git pull --ff-only`) and re-run `render.py --devices <private-spec> --target windows`. If the effective configuration changed (or runtime state requires a reload), follow the candidate validation, ACL, and atomic replacement steps above and run `.\mihomo-winsw.exe restart`; skip replacing and restarting when unchanged.
 - **Mihomo binary or core switch**: back up `config.yaml`, `mihomo.exe`, and `mihomo-winsw.xml`, stage the new binary (e.g. `mihomo.exe.new`) and validate `config.yaml.new` with it first, then run `.\mihomo-winsw.exe stop`, replace `mihomo.exe` and `config.yaml`, and run `.\mihomo-winsw.exe start`.
 
 ## Service Control

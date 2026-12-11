@@ -1,6 +1,6 @@
 ---
 name: mihomo
-description: Inspect, troubleshoot, control, and maintain Mihomo-based proxy setups—both generic Mihomo GUI/router clients (Clash Verge Rev, Clash Party, FlClash, OpenClash) and native deployments managed by mihomo-native. Use when checking proxy status, DNS resolution, rule matches, AI egress, hung connections, slow downloads, or updating Mihomo configs.
+description: Inspect, troubleshoot, control, assess, and maintain Mihomo-based proxy setups—both generic Mihomo GUI/router clients (Clash Verge Rev, Clash Party, FlClash, OpenClash) and native deployments managed by mihomo-native. Use for proxy diagnostics, node switching, DNS/rule troubleshooting, AI egress, routing reassessment, node/IP quality evaluation, and Mihomo configuration updates.
 license: MIT
 compatibility: Requires an agent with local terminal access and access to the active Mihomo controller for runtime operations. Optional bundled helper scripts require Python 3.10+ (core Controller operations do not require Python).
 ---
@@ -19,11 +19,11 @@ Operational skill for diagnosing, controlling, and maintaining any Mihomo-based 
 
 ## Bundled Scripts & References
 
-Resolve the paths below relative to this Skill's installed root directory (bundled scripts require Python 3.10+; without Python, fall back to direct Controller API calls):
+Resolve the paths below relative to this Skill's installed root directory (bundled scripts require Python 3.10+; without Python, fall back to direct Controller API calls). Choose the entry path by task first and reuse collected evidence—query individual Controller APIs only for missing or task-specific details:
 
-- **Read-only runtime snapshot (`scripts/snapshot.py`)**: Prefer `python3 scripts/snapshot.py` (stdlib-only, zero mutations/healthchecks, fail-fast, no secret output) over chaining dozens of `curl` calls.
-- **Safe isolated egress & IP lookups (`scripts/probe.py`)**: Use `python3 scripts/probe.py egress` (verifies `Selector` type + `listener.port <-> group` binding, ignores `NO_PROXY`, performs best-effort restore + verification) and `python3 scripts/probe.py query` (deduplicated public-IP lookups without truncating JSON).
-- **On-demand evaluation guide (`references/assessment.md`)**: Load when performing global routing audits, configuration reassessment, or node/IP quality checks. Skip for routine node switches or single-connection troubleshooting.
+- **Full routing audits or node/IP quality evaluation**: Load `references/assessment.md` **first**, then run the full snapshot (`python3 scripts/snapshot.py --include-nodes --include-rules`) once rather than running a default snapshot and re-collecting.
+- **Routine diagnostics & ops (`scripts/snapshot.py`)**: Use the default `python3 scripts/snapshot.py` (stdlib-only, zero mutations/healthchecks, fail-fast, no secret output) instead of chaining dozens of `curl` calls.
+- **Safe isolated egress & IP lookups (`scripts/probe.py`)**: Use `python3 scripts/probe.py egress` (verifies `Selector` type + `listener.port <-> group` binding, ignores `NO_PROXY`, checkpoints progress, and performs best-effort restore + verification) and `python3 scripts/probe.py query` (deduplicated public-IP lookups without truncating JSON).
 
 ## Track A: Generic Mihomo Clients (Clash Verge Rev, Clash Party, FlClash, OpenClash)
 
@@ -49,7 +49,7 @@ Locate the user's local checkout by its Git remote rather than directory name al
 
 ## Default Diagnostic Short-Path
 
-Use this quick path as a baseline (adapt to the symptom—no need to run irrelevant steps):
+Use only the symptom-relevant steps below to supplement what `snapshot.py` has not already answered (do not re-run the full list after a snapshot):
 1. **Owner & health**: verify active service/client process + `GET /version` + `GET /configs`.
 2. **Routing & egress**: inspect `GET /proxies` (fetch full JSON and look up group names locally to avoid URL-encoding errors on names containing `/`, spaces, CJK, or emoji) and `GET /connections` (`rule`, `rulePayload`, `chains`; for single-hop proxies `chains[0]` is the dialed leaf node and `chains[-1]` is the outermost group). Remember that a group's `now`, a live connection's `chains`, and the observed public IP are distinct—verify all three when egress disagrees.
 3. **DNS & rules**: pair `GET /dns/query?name=<domain>&type=A` and `GET /rules` with live `GET /connections` and `GET /providers/proxies` / `GET /providers/rules`.

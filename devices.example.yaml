@@ -17,8 +17,8 @@
 #    or `type: file` provider — Mihomo handles chaining natively without extra renderer syntax.
 # 5. Per-device `core`:
 #    Write `core: standard` or `core: smart` explicitly based on your node inventory and preference
-#    (omitting `core` keeps backward-compatible fallbacks: `standard` on clients, `smart` on gateways).
-#    See deploy/core-selection.md before switching.
+#    (backward-compatible fallbacks—`standard` on clients, `smart` on gateways—apply only when
+#    both device-level and top-level `core` are omitted). See deploy/core-selection.md before switching.
 
 providers:
   provider-a:

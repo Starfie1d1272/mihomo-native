@@ -36,7 +36,7 @@
 
 ## 2. 桌面三端统一基线（Native Mihomo + Zashboard）
 
-- **内核与管理面**：同时支持官方稳定版 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases)（`core: standard`，推荐 v1.19.33+）与 [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) Smart 内核（`core: smart`），按节点库存与维护偏好单行选用（省略时渲染器保留客户端 `standard` / 网关 `smart` 的兼容兜底）；管理面统一由 Zashboard（`external-ui-url` 原生托管）承担。
+- **内核与管理面**：同时支持官方稳定版 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases)（`core: standard`，推荐 v1.19.33+）与 [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) Smart 内核（`core: smart`），按节点库存与维护偏好单行选用（设备和顶层均未设置 `core` 时，渲染器才采用客户端 `standard` / 网关 `smart` 的兼容默认值）；管理面统一由 Zashboard（`external-ui-url` 原生托管）承担。
 - **内核模式与业务分流正交**：切换 `core: smart` 仅替换启用的隐藏地区优选组的选路机制（`type: smart`、`prefer-asn: true`、`uselightgbm: false`、`collectdata: false`），不改变可见业务组、`manual/reserve` 零探活边界、`.mrs` 规则集与 DNS/TUN 架构。详见 [`deploy/core-selection.md`](./deploy/core-selection.md)。
 - **协议栈与 DNS**：统一 `tun.stack: mips`、`dns.enhanced-mode: fake-ip`、`tcp-concurrent: true`、`unified-delay: true`、`find-process-mode: off`。
 - **系统 DNS 接管（仅保留真实平台差异）**：
