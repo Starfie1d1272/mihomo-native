@@ -76,27 +76,6 @@ Validate with `mihomo -t`, copy to your Mihomo HomeDir, and reload or restart th
 
 Routers do not need Git, Python, SOPS, or an agent. Render `gateway-home` / `gateway-dorm` on your main desktop, upload the generated YAML to OpenClash (via LuCI or SSH), validate with `clash_meta -t`, and apply.
 
-## Upgrading Pre-Productization Private Configs
-
-Earlier `devices.local.yaml` files assumed built-in regions, split AI groups, and desktop fixed-egress ports were always generated. Because `render.py` now renders those on demand, add them explicitly to your private `devices.local.yaml` before pulling and re-rendering if you want to keep your previous layout:
-
-```yaml
-regions: [hk, jp, sg, us]
-services:
-  claude: { filter: claude }
-  google: { auto-fallback: { filter: jp }, filter: google }
-  openai: { auto-fallback: { filter: jp }, filter: openai }
-  ai-general: { filter: ai-general }
-  youtube: { target: 香港优选 }
-  tiktok: { target: 日本优选 }
-fixed-egress:
-  - { name: 固定出口·美国, port: 20001, listener-name: fixed-us-20001, filter: us }
-  - { name: 固定出口·日本, port: 20081, listener-name: fixed-jp-20081, filter: jp }
-  - { name: 固定出口·德国, port: 20049, listener-name: fixed-de-20049, filter: de }
-```
-
-Set `fixed-egress: []` (and `enable-ads-rule: true` if desired) under gateway devices to match the original router layout.
-
 ## Resilience Rule
 
 Always keep the last-known-good config locally on each device. Mihomo must be able to start and serve traffic even when GitHub or your private repository is unreachable.

@@ -4,7 +4,7 @@ Gateways keep OpenClash to manage Dnsmasq integration, OpenWrt firewall rules, a
 
 ## Requirements
 
-- OpenWrt router running OpenClash with a Mihomo core (`clash_meta`) matching your target's `core` setting (**Smart** by default for gateways, or official **Standard** if `core: standard` is set—see [`../core-selection.md`](../core-selection.md)).
+- OpenWrt router running OpenClash with a Mihomo core (`clash_meta`) matching your target's `core` setting (**Standard** for `core: standard` or **Smart** for `core: smart`—see [`../core-selection.md`](../core-selection.md)).
 - Rendered `dist/gateway-home.yaml` or `dist/gateway-dorm.yaml` from `render.py --devices <private-spec> --target <gateway>`.
 - Optional for offline cold start: `BundleMRS.7z` from [MetaCubeX/meta-rules-dat releases](https://github.com/MetaCubeX/meta-rules-dat/releases).
 

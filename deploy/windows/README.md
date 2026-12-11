@@ -2,8 +2,8 @@
 
 ## Requirements
 
-- **Standard core (default)**: Official [Mihomo](https://github.com/MetaCubeX/mihomo/releases) Windows binary (`>= v1.19.33`, matching x64 or ARM64).
-- **Smart core (optional, `core: smart`)**: [vernesong/mihomo `Prerelease-Alpha`](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (`mihomo-windows-amd64-alpha-smart-{sha}.zip` or `mihomo-windows-arm64-alpha-smart-{sha}.zip`; match the actual release assets list and verify SHA256 before running). See [`../core-selection.md`](../core-selection.md).
+- **Standard core (`core: standard`)**: Official [Mihomo](https://github.com/MetaCubeX/mihomo/releases) Windows binary (`>= v1.19.33`, matching x64 or ARM64).
+- **Smart core (`core: smart`)**: [vernesong/mihomo `Prerelease-Alpha`](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (`mihomo-windows-amd64-alpha-smart-{sha}.zip` or `mihomo-windows-arm64-alpha-smart-{sha}.zip`; match the actual release assets list and verify SHA256 before running). See [`../core-selection.md`](../core-selection.md).
 - Stable [WinSW](https://github.com/winsw/winsw/releases) binary (recommended: latest stable **v2.14.2** x64; no v3 prerelease features are required).
 - Rendered `dist/windows.yaml` from `render.py --devices <private-spec> --target windows`.
 - Optional for offline cold start: `BundleMRS.7z` from [MetaCubeX/meta-rules-dat releases](https://github.com/MetaCubeX/meta-rules-dat/releases).

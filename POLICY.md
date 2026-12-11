@@ -48,7 +48,7 @@
 ## 3. 网关端边界（OpenClash）
 
 - 路由器保留 OpenClash 承担 Dnsmasq、OpenWrt 防火墙与 LAN MAC/IP 绕过职责，共享 `base.yaml` 业务策略。
-- 地区能力层沿用网关 Smart 内核（`type: smart`、`prefer-asn: true`、`uselightgbm: false`、`collectdata: false`），并保留必要的 ASN/MMDB 依赖检查。
+- 地区能力层按设备 `core` 设置运行（启用 `core: smart` 时保持 `type: smart`、`prefer-asn: true`、`uselightgbm: false`、`collectdata: false`，并保留必要的 ASN/MMDB 依赖检查）。
 - 家庭网关按需保留 IPv6 与 NAS/DDNS/BT 例外；低内存路由器保持 `geodata-loader: memconservative` 与 `uselightgbm: false`。
 
 ## 4. 安全与公开边界

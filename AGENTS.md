@@ -25,9 +25,9 @@ Read the relevant files before making changes. Reuse `deploy/{platform}/README.m
 
 ### 1. Load repository knowledge & inspect the environment (Preflight)
 
-Locate an existing local checkout by its Git remote rather than directory name (including a former `mihomo-unified-config` checkout; reuse it and update its remote URL if needed). If none exists, clone `https://github.com/Starfie1d1272/mihomo-native.git` to a sensible workspace directory.
+Locate an existing local checkout by its Git remote rather than directory name and reuse it if found; otherwise clone `https://github.com/Starfie1d1272/mihomo-native.git` to a sensible workspace directory.
 
-For **first-time deployment or migration**, read `skills/mihomo/SKILL.md`, `deploy/core-selection.md`, and `devices.example.yaml` before preflight and recommendations (for repo tasks, the in-repo `SKILL.md` takes precedence over any older global copy). For **routine updates or diagnostics**, load only the task-relevant files.
+Load supporting docs **progressively as the task requires** rather than upfront before preflight: read `skills/mihomo/SKILL.md` when inspecting/migrating an existing proxy or verifying live operation (for repo tasks, the in-repo copy takes precedence over any older global copy), `deploy/core-selection.md` when recommending, installing, or switching cores, `devices.example.yaml` when writing `devices.local.yaml`, `deploy/{platform}/README.md` once the target platform is known, and `POLICY.md` or `deploy/multi-device.md` only when architecture details or multi-device sync apply.
 
 Automatically inspect the machine (never ask the user facts you can discover locally):
 - OS, CPU architecture, and Python (`>= 3.10`; no need to upgrade to CI's 3.15).
@@ -105,11 +105,11 @@ Structure the handoff in **two layers**. Assume the user has **no proxy or engin
    - **Agent follow-up & Skill**: Recommend installing `skills/mihomo/SKILL.md` at user scope (`npx skills add Starfie1d1272/mihomo-native --skill mihomo -g`, or via the agent's native skill directory without Node.js; store machine-specific paths/service names in local agent memory rather than editing the upstream skill). Give **2–4 personalized natural-language examples** tailored to their actual setup, and close with a simple cue that they don't need to study the config—just ask the agent directly whenever they want to switch nodes, adjust routing, or troubleshoot (or open a redacted GitHub Issue if an unresolved bug remains).
 2. **Technical details & troubleshooting record (separate / collapsible block)**:
    - Installed versions, target deployed, local checkout / private config / Mihomo HomeDir paths, deployed structure, notable issues encountered and how they were resolved, verified vs. pending checks, update and rollback commands, and Git commit SHA(s). Keep it concise and structured for future agent handoff or redacted bug reports (`https://github.com/Starfie1d1272/mihomo-native/issues`)—not a raw command transcript. Never include subscription URLs, tokens, or secrets.
-3. **Multi-device setup**: After initial deployment succeeds, offer to track `devices.local.yaml` in a private Git repository following `deploy/multi-device.md` (never create or push repositories without explicit confirmation). When shared routing or provider settings change, remind the user to update their other devices too.
+3. **Multi-device setup**: Only when the user has multiple devices to sync or already manages configs with Git, offer to track `devices.local.yaml` in a private Git repository following `deploy/multi-device.md` (never create or push repositories without explicit confirmation). When shared routing or provider settings change on a multi-device setup, remind the user to update their other devices too.
 
 ## Repository Maintenance
 
 - Keep MetaCubeX `.mrs` as the primary ruleset source.
 - Keep public templates neutral and on-demand (zero hardcoded personal preferences; preserve `manual`/`reserve` zero-probe isolation).
 - Avoid adding template DSLs, wrapper daemons, or extra dependencies.
-- Run `python3 -m unittest discover -s tests -v` and `mihomo -t` checks after changes.
+- Run `python3 -m unittest discover -s tests -v` (and `mihomo -t` when relevant) after changes to templates, `render.py`, or config contracts; pure documentation edits do not require running the test suite.

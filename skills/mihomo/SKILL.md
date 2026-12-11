@@ -34,8 +34,8 @@ Operational skill for diagnosing, controlling, and maintaining any Mihomo-based 
 - **Deployment guide**: `https://github.com/Starfie1d1272/mihomo-native/blob/main/AGENTS.md`
 - **Routing policy**: `https://github.com/Starfie1d1272/mihomo-native/blob/main/POLICY.md`
 
-Locate the user's local checkout by its Git remote rather than directory name (including a former `mihomo-unified-config` checkout) alongside their private `devices.local.yaml`; prefer local checkout files (`skills/mihomo/SKILL.md`, `deploy/core-selection.md`) over an older global copy.
-- **Update flow**: `git pull --ff-only` -> `render.py --devices <private-spec> --target <device>` -> validate with the **active target binary** (`<binary> -t -d <HomeDir> -f config.yaml.new`) -> atomic replace `config.yaml` -> restart service (`systemctl`, `launchctl`, WinSW, or OpenClash).
+Locate the user's local checkout by its Git remote rather than directory name alongside their private `devices.local.yaml`; prefer local checkout files (`skills/mihomo/SKILL.md`, `deploy/core-selection.md`) over an older global copy.
+- **Update flow**: For persistent configuration updates, follow the local repository's `AGENTS.md` update workflow (comparing against the active deployed config and skipping service restarts when the effective configuration is unchanged).
 - **Core upgrades**: check `GET /version` and install channel first (`deploy/core-selection.md`). Never upgrade Smart via `channel=release` (replaces with official Mihomo and breaks `type: smart`), and never overwrite package-manager-owned binaries with the built-in updater.
 - **Multi-device state**: `profile.store-selected: true` restores cached selections on reload (overriding updated `default-selected`), and Smart history inside `cache.db` is tied to device + config filename + node names. Keep the deployed filename stable (`config.yaml`), apply immediate switches via `PUT /proxies/<encoded-group>`, and **never delete or sync `cache.db` across devices**.
 
