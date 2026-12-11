@@ -25,7 +25,12 @@
    OWNER_USER="${SUDO_USER:-$USER}"
    sudo cp -a /etc/mihomo/config.yaml /etc/mihomo/config.yaml.bak
    sudo install -m 600 dist/linux.yaml /etc/mihomo/config.yaml.new
-   command -v setfacl >/dev/null 2>&1 && sudo setfacl -m "u:${OWNER_USER}:r" /etc/mihomo/config.yaml.new || true
+   if command -v setfacl >/dev/null 2>&1; then
+     sudo setfacl -m "u:${OWNER_USER}:r" /etc/mihomo/config.yaml.new || \
+       echo "WARN: setfacl failed; ${OWNER_USER} will need sudo to read /etc/mihomo/config.yaml" >&2
+   else
+     echo "NOTE: setfacl not installed; keeping root-only 0600 on /etc/mihomo/config.yaml" >&2
+   fi
    sudo "$MIHOMO_BIN" -t -d /etc/mihomo -f /etc/mihomo/config.yaml.new && \
      sudo mv -f /etc/mihomo/config.yaml.new /etc/mihomo/config.yaml
    ```
@@ -46,7 +51,12 @@
    OWNER_USER="${SUDO_USER:-$USER}"
    sudo install -d -m 755 /etc/mihomo
    sudo install -m 600 dist/linux.yaml /etc/mihomo/config.yaml.new
-   command -v setfacl >/dev/null 2>&1 && sudo setfacl -m "u:${OWNER_USER}:r" /etc/mihomo/config.yaml.new || true
+   if command -v setfacl >/dev/null 2>&1; then
+     sudo setfacl -m "u:${OWNER_USER}:r" /etc/mihomo/config.yaml.new || \
+       echo "WARN: setfacl failed; ${OWNER_USER} will need sudo to read /etc/mihomo/config.yaml" >&2
+   else
+     echo "NOTE: setfacl not installed; keeping root-only 0600 on /etc/mihomo/config.yaml" >&2
+   fi
    sudo "$MIHOMO_BIN" -t -d /etc/mihomo -f /etc/mihomo/config.yaml.new && \
      sudo mv -f /etc/mihomo/config.yaml.new /etc/mihomo/config.yaml
    ```

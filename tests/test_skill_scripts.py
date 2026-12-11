@@ -409,13 +409,18 @@ class SkillScriptsTests(unittest.TestCase):
                     f"http://{LOOPBACK}:20099", "诊断出口", None, "permission_denied", hints["error"]
                 )
 
-            # Verify --resume and --retry-failed merge prior records and recompute unique_ips
+            # Verify --resume and --retry-failed preserve checkpoint original_node ("REJECT")
+            # even when the prior run was hard-killed while stuck on a mid-probe node ("Node-B"),
+            # and reject mismatched proxy/URL checkpoints.
             out_file = Path(tmpdir) / "egress.json"
             out_file.write_text(
                 json.dumps(
                     {
                         "mode": "isolated_group_egress",
                         "group": "诊断出口",
+                        "proxy": f"http://{LOOPBACK}:20099",
+                        "url": "http://example.invalid/ip",
+                        "original_node": "REJECT",
                         "results": [
                             {"node": "Node-A", "ok": True, "status": 200, "elapsed_ms": 10.0, "exit_ip": "1.1.1.1", "error": None},
                             {"node": "Node-B", "ok": False, "status": None, "elapsed_ms": 5000.0, "exit_ip": None, "error": "timed out"},
@@ -424,9 +429,19 @@ class SkillScriptsTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
+            with self.assertRaisesRegex(ValueError, "belongs to proxy"):
+                probe._load_prior_egress_checkpoint(
+                    str(out_file), "诊断出口", f"http://{LOOPBACK}:20001", "http://example.invalid/ip"
+                )
+            with self.assertRaisesRegex(ValueError, "belongs to URL"):
+                probe._load_prior_egress_checkpoint(
+                    str(out_file), "诊断出口", f"http://{LOOPBACK}:20099", "http://other.invalid/ip"
+                )
+
             group_name = "诊断出口"
             encoded_path = f"/proxies/{urllib.parse.quote(group_name, safe='')}"
-            state = {"now": "REJECT"}
+            # Simulate prior hard-kill leaving group stuck on Node-B instead of REJECT
+            state = {"now": "Node-B"}
             switched: list[str] = []
 
             class ResumeHandler(BaseHTTPRequestHandler):

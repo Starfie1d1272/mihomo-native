@@ -4,7 +4,7 @@ Load this reference on demand when performing global routing audits, node re-all
 
 ## 1. Routing & Architecture Evaluation Guardrails
 
-- **Start with `scripts/snapshot.py`**: Run `python3 scripts/snapshot.py` from the Skill root directory to capture runtime state in one read-only call instead of chaining dozens of ad-hoc `curl` commands. Never run unsolicited healthchecks across metered `manual` or `reserve` providers.
+- **Start with `scripts/snapshot.py`**: Run `python3 scripts/snapshot.py --include-nodes --include-rules` from the Skill root directory to capture full group membership, listeners, providers, and rule summary in one read-only call instead of chaining dozens of ad-hoc `curl` commands. Never run unsolicited healthchecks across metered `manual` or `reserve` providers.
 - **Full configuration reassessment**: For a full configuration review, compare the active configuration, private personal baseline, actual node inventory, billing roles, and user goals. Reuse the recommendation-first workflow in `AGENTS.md` and `deploy/core-selection.md` to reassess core choice, automatic/manual pools, regional groups, service routing, and fixed exits. Recommend changes with evidence; apply them only when requested.
 - **Respect user design intent**:
   - `manual` / `reserve` node pools exposed in a `select` group provide intentional user optionality—they do **not** generate automatic traffic and are not a leak or defect.
@@ -33,7 +33,7 @@ Never switch the user's daily main proxy groups (`国外流量`, `全网优选`,
     --limit 3 \
     --out "$TMPDIR/egress.json"
   ```
-- **Large batches & resumability**: For large node pools, run Stage 1 with `--out` in a long-running or background command so outer tool timeouts do not discard progress. `probe.py egress` atomically checkpoints progress to `--out` every 5 nodes and on exit/signal; resume an interrupted run with `--resume --out "$TMPDIR/egress.json"`, or re-test failed/untested nodes into the same merged `unique_ips` set with `--retry-failed --out "$TMPDIR/egress.json"` before running Stage 2.
+- **Large batches & resumability**: For large node pools, run Stage 1 with `--out` in a long-running or background command so outer tool timeouts do not discard progress. `probe.py egress` writes an initial checkpoint (preserving the pre-probe `original_node`) before the first switch and atomically updates `--out` every 5 nodes and on exit/signal; resume an interrupted single-device run with `--resume --out "$TMPDIR/egress.json"`, or re-test failed/untested nodes into the same merged `unique_ips` set with `--retry-failed --out "$TMPDIR/egress.json"` before running Stage 2 (do not reuse a checkpoint file across different devices or concurrent runs).
 - A failed or timed-out check on one IP-echo URL only proves that request failed (`ok: false`)—never label the node permanently dead.
 
 ### Stage 2: Deduplicate Public IPs & Query Intelligence APIs Separately

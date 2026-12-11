@@ -25,6 +25,7 @@
    cd C:\ProgramData\mihomo
    $OwnerUser = $env:USERNAME
    icacls .\config.yaml.new /inheritance:r /grant:r "SYSTEM:(F)" "Administrators:(F)" "${OwnerUser}:(R)"
+   if ($LASTEXITCODE -ne 0) { throw "Failed to set read-only ACL for $OwnerUser on config.yaml.new" }
    .\mihomo.exe -t -d C:\ProgramData\mihomo -f .\config.yaml.new
    if ($LASTEXITCODE -eq 0) {
        Move-Item -Force .\config.yaml.new .\config.yaml

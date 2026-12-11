@@ -200,26 +200,41 @@ def _verify_isolated_listener(
         )
 
 
-def _load_prior_egress_records(out_path: str, group: str) -> dict[str, dict[str, Any]]:
+def _load_prior_egress_checkpoint(
+    out_path: str,
+    group: str,
+    proxy_url: str,
+    url: str,
+) -> tuple[dict[str, dict[str, Any]], str | None]:
     path = Path(out_path).expanduser()
     if not path.is_file():
-        return {}
+        return {}, None
     try:
         prior = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"Failed to load prior egress file '{out_path}': {exc}") from exc
     if not isinstance(prior, dict) or prior.get("mode") != "isolated_group_egress":
         raise ValueError(f"Prior file '{out_path}' is not an isolated_group_egress output")
-    prior_group = prior.get("group")
-    if prior_group and prior_group != group:
+    expected_proxy = _redact_url_template(proxy_url)
+    expected_url = _redact_url_template(url)
+    if prior.get("group") and prior.get("group") != group:
         raise ValueError(
-            f"Prior egress file '{out_path}' belongs to group '{prior_group}', not '{group}'"
+            f"Prior egress file '{out_path}' belongs to group '{prior.get('group')}', not '{group}'"
+        )
+    if prior.get("proxy") and prior.get("proxy") != expected_proxy:
+        raise ValueError(
+            f"Prior egress file '{out_path}' belongs to proxy '{prior.get('proxy')}', not '{expected_proxy}'"
+        )
+    if prior.get("url") and prior.get("url") != expected_url:
+        raise ValueError(
+            f"Prior egress file '{out_path}' belongs to URL '{prior.get('url')}', not '{expected_url}'"
         )
     records_by_node: dict[str, dict[str, Any]] = {}
     for rec in prior.get("results") or []:
         if isinstance(rec, dict) and isinstance(rec.get("node"), str):
             records_by_node[rec["node"]] = rec
-    return records_by_node
+    prior_orig = prior.get("original_node")
+    return records_by_node, (prior_orig if isinstance(prior_orig, str) and prior_orig else None)
 
 
 def exec_egress(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
@@ -307,9 +322,21 @@ def exec_egress(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
     if args.limit and args.limit > 0:
         target_nodes = target_nodes[: args.limit]
 
+    proxy_url = args.proxy[0]
+    current_now = original_node
     records_by_node: dict[str, dict[str, Any]] = {}
     if (resume or retry_failed) and out_path:
-        records_by_node = _load_prior_egress_records(out_path, args.group)
+        records_by_node, prior_orig = _load_prior_egress_checkpoint(
+            out_path, args.group, proxy_url, args.url
+        )
+        if prior_orig:
+            if prior_orig not in all_nodes:
+                raise ValueError(
+                    f"Checkpoint original_node '{prior_orig}' is no longer in group '{args.group}'; "
+                    "refusing to resume with stale state."
+                )
+            # Preserve pre-probe original_node if a previous run was killed mid-switch.
+            original_node = prior_orig
 
     pending_nodes: list[str] = []
     for node in target_nodes:
@@ -320,8 +347,7 @@ def exec_egress(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
             pending_nodes.append(node)
 
     encoded_group = urllib.parse.quote(args.group, safe="")
-    proxy_url = args.proxy[0]
-    restored = len(pending_nodes) == 0
+    restored = len(pending_nodes) == 0 and current_now == original_node
     restore_error: str | None = None
 
     def _build_payload(completed: bool) -> dict[str, Any]:
@@ -377,6 +403,9 @@ def exec_egress(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
     prev_term = signal.signal(signal.SIGTERM, _handle_signal) if install_signals else None
 
     completed_all = False
+    if out_path and pending_nodes:
+        # Persist initial original_node before the first switch so hard kills can restore accurately.
+        _checkpoint(completed=False)
     try:
         for idx, node in enumerate(pending_nodes, start=1):
             sw_status, _, sw_err = _common.controller_request(
