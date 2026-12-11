@@ -25,6 +25,24 @@ Never switch the user's daily main proxy groups (`国外流量`, `全网优选`,
 ### Stage 1: Identify Public Exit IPs Over an Isolated Channel
 
 - **Physical prerequisite**: Batch node switching requires a **verified isolated `Selector` group paired with its own loopback HTTP `listener` port** in the active Mihomo config (`probe.py egress` verifies `Selector` type, loopback HTTP host, `listener.port <-> listener.proxy` binding, and a restorable `now` selection before switching; it also excludes nested groups, disables redirects on explicit proxy requests, and performs best-effort restore + state verification on exit). Confirm that `--config` points to the **currently running** config and that the test group is idle (not carrying active user traffic). If no isolated listener exists, use `probe.py egress --current-only` or stop and ask the user.
+- **Optional reusable diagnostic exit (`mihomo-native`)**: When a user opts into deep node/IP evaluation (do not add this by default to every device), you can define a zero-traffic, hidden diagnostic channel in `devices.local.yaml` using existing `extra-proxy-groups` and per-device `listeners` (pick any unused loopback port; clear `extra-proxy-groups: []` on gateways):
+  ```yaml
+  extra-proxy-groups:
+    - name: 诊断出口
+      type: select
+      hidden: true
+      proxies: [REJECT]       # idle default fails closed; zero business rules or auto probes
+      use: [provider_a, provider_b]
+  devices:
+    macos:
+      listeners:
+        - name: diag-exit
+          type: mixed
+          port: 20099          # example unused loopback port
+          listen: 127.0.0.1
+          proxy: 诊断出口
+  ```
+  During initial deployment, if a verified isolated exit already exists you may probe before cutover; otherwise deploy the base configuration with this optional exit, verify live operation, then run Stage 1/Stage 2 and refine selections.
 - Run a small 2–3 node preflight first (`--limit 3`), saving full JSON to a private temp file:
   ```bash
   python3 scripts/probe.py egress \
