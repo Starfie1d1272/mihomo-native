@@ -51,6 +51,16 @@ Deploy or migrate this machine to Mihomo Native using AGENTS.md from https://git
 - **Agent on demand**: Call on your agent only when you want to inspect egress, switch nodes, diagnose DNS/rule mismatches, or adjust routing.
 - **Offline recovery**: Use the local control helper created during deployment to check status, start/stop, restart, or roll back even if the proxy is down and your agent is offline.
 
+## Preview (Zashboard)
+
+| Proxy Groups & Fixed AI Egress | Overview & Latency Monitor |
+| --- | --- |
+| ![Zashboard Proxy Groups and Fixed AI Egress](./docs/images/zashboard-groups.png) | ![Zashboard Overview and Latency Monitor](./docs/images/zashboard-overview.png) |
+
+**Live Routing Sankey (CN Direct / AI Split / Smart Adaptive Routing):**
+
+![Zashboard Live Routing Sankey](./docs/images/zashboard-sankey.png)
+
 ## Architecture
 
 ```mermaid

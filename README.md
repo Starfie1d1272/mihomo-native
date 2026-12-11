@@ -51,6 +51,16 @@ npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 - **AI Agent 按需介入**：遇到慢节点、AI 出口异常或新需求时，再用自然语言让装好 Skill 的 Agent 诊断或切换。
 - **本地离线恢复入口**：即使代理故障或断网连不上 AI，也可以用部署时由 Agent 生成的本地控制命令一键启停、查看状态或回滚。
 
+## 界面预览（Zashboard）
+
+| 策略组与 AI 固定出口 | 概览与延迟监控 |
+| --- | --- |
+| ![Zashboard 策略组与 AI 固定出口](./docs/images/zashboard-groups.png) | ![Zashboard 概览与延迟监控](./docs/images/zashboard-overview.png) |
+
+**实时分流桑基图（国内直连 / AI 分流 / Smart 动态选路）：**
+
+![Zashboard 实时分流桑基图](./docs/images/zashboard-sankey.png)
+
 ## 架构一览
 
 ```mermaid
