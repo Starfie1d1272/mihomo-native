@@ -565,18 +565,27 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
         spec = copy.deepcopy(self.spec)
         spec["core"] = "smart"
         spec["extra-fake-ip-filter"] = ["shared.vpn.example", "+.shared.vpn.example"]
-        spec["extra-rules"] = ["DOMAIN-SUFFIX,shared.vpn.example,DIRECT"]
+        spec["extra-rules"] = [
+            "DOMAIN-SUFFIX,shared.vpn.example,DIRECT",
+            "DOMAIN-SUFFIX,dup.example,DIRECT",
+        ]
         spec["devices"]["linux"].pop("extra-fake-ip-filter", None)
         spec["devices"]["linux"].pop("extra-rules", None)
         spec["devices"]["windows"]["core"] = "standard"
-        spec["devices"]["windows"]["extra-fake-ip-filter"] = ["win.local.example"]
-        spec["devices"]["windows"]["extra-rules"] = ["DOMAIN-SUFFIX,win.local.example,DIRECT"]
+        spec["devices"]["windows"]["extra-fake-ip-filter"] = ["shared.vpn.example", "win.local.example"]
+        spec["devices"]["windows"]["extra-rules"] = [
+            "DOMAIN,api.shared.vpn.example,国外流量",
+            "DOMAIN-SUFFIX,dup.example,DIRECT",
+        ]
         spec["devices"]["macos"]["extra-fake-ip-filter"] = []
         spec["devices"]["macos"]["extra-rules"] = []
+        spec["devices"]["gateway-home"]["extra-fake-ip-filter"] = None
+        spec["devices"]["gateway-home"]["extra-rules"] = None
 
         linux_cfg = render.render_device("linux", spec)
         win_cfg = render.render_device("windows", spec)
         mac_cfg = render.render_device("macos", spec)
+        gw_cfg = render.render_device("gateway-home", spec)
 
         # Inherited top-level core & lists on linux
         linux_region = next(g for g in linux_cfg["proxy-groups"] if g["name"] == "全网优选")
@@ -584,17 +593,23 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
         self.assertIn("shared.vpn.example", linux_cfg["dns"]["fake-ip-filter"])
         self.assertIn("DOMAIN-SUFFIX,shared.vpn.example,DIRECT", linux_cfg["rules"])
 
-        # Overridden core + appended lists on windows
+        # Overridden core, device-first extra-rules precedence, and deduplication on windows
         win_region = next(g for g in win_cfg["proxy-groups"] if g["name"] == "全网优选")
         self.assertEqual(win_region["type"], "url-test")
-        self.assertIn("shared.vpn.example", win_cfg["dns"]["fake-ip-filter"])
-        self.assertIn("win.local.example", win_cfg["dns"]["fake-ip-filter"])
-        self.assertIn("DOMAIN-SUFFIX,shared.vpn.example,DIRECT", win_cfg["rules"])
-        self.assertIn("DOMAIN-SUFFIX,win.local.example,DIRECT", win_cfg["rules"])
+        win_fip = win_cfg["dns"]["fake-ip-filter"]
+        self.assertEqual(win_fip.count("shared.vpn.example"), 1)
+        self.assertIn("win.local.example", win_fip)
+        win_rules = win_cfg["rules"]
+        self.assertLess(
+            win_rules.index("DOMAIN,api.shared.vpn.example,国外流量"),
+            win_rules.index("DOMAIN-SUFFIX,shared.vpn.example,DIRECT"),
+        )
+        self.assertEqual(win_rules.count("DOMAIN-SUFFIX,dup.example,DIRECT"), 1)
 
-        # Explicit [] opt-out on macos
+        # Explicit [] and null opt-out behave identically
         self.assertNotIn("shared.vpn.example", mac_cfg["dns"]["fake-ip-filter"])
         self.assertNotIn("DOMAIN-SUFFIX,shared.vpn.example,DIRECT", mac_cfg["rules"])
+        self.assertNotIn("DOMAIN-SUFFIX,shared.vpn.example,DIRECT", gw_cfg["rules"])
 
         bad_top_core = copy.deepcopy(spec)
         bad_top_core["core"] = "invalid"

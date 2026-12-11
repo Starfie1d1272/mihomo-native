@@ -167,8 +167,14 @@ def resolve_core(kind: str, device: dict[str, Any], spec: dict[str, Any] | None 
     return str(core)
 
 
-def resolve_merged_list(spec: dict[str, Any], device: dict[str, Any], key: str) -> list[str]:
-    """Inherit a shared top-level string list, appending device entries or clearing with []/null."""
+def resolve_merged_list(
+    spec: dict[str, Any],
+    device: dict[str, Any],
+    key: str,
+    *,
+    device_first: bool = False,
+) -> list[str]:
+    """Inherit a shared top-level string list, merging device entries or clearing with []/null."""
     shared_raw = spec.get(key)
     if shared_raw is None:
         shared: list[str] = []
@@ -185,7 +191,9 @@ def resolve_merged_list(spec: dict[str, Any], device: dict[str, Any], key: str) 
         return []
     if not isinstance(dev_raw, list):
         raise ValueError(f"Device '{key}' must be a list or null")
-    return list(dict.fromkeys([*shared, *(str(x) for x in dev_raw)]))
+    dev_items = [str(x) for x in dev_raw]
+    merged = [*dev_items, *shared] if device_first else [*shared, *dev_items]
+    return list(dict.fromkeys(merged))
 
 
 def region_group_name(key: str) -> str:
@@ -784,7 +792,7 @@ def build_groups_and_routing(
     sections = base.get("rule-sections", {})
     rules: list[str] = []
     rules.extend(sections.get("local", []))
-    rules.extend(resolve_merged_list(spec, device, "extra-rules"))
+    rules.extend(resolve_merged_list(spec, device, "extra-rules", device_first=True))
 
     profile_dns = profile.get("dns") if isinstance(profile.get("dns"), dict) else {}
     domestic_dns = copy.deepcopy(

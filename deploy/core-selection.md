@@ -9,13 +9,13 @@
 | **Upstream** | [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases) (stable releases) | [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (rolling Alpha-Smart) |
 | **Region selection** | `url-test` (active latency probe with `tolerance: 50`) | `smart` (live connection success, latency, throughput, target/ASN affinity, failure penalty) |
 | **Recommended for (heuristic)** | Small automatic pools (e.g. `<= 5` nodes with few per region) or pure-manual/self-hosted pools, predictable latency selection, low-RAM routers, or official stable / package-manager updates | Larger automatic pools (e.g. `> 5` nodes overall or `> 3` within a region), multi-provider setups where probe latency diverges from real throughput, or `policy-priority` weighting |
-| **Renderer fallback (if omitted)** | `kind: client` (backward-compatible default) | `kind: gateway` (backward-compatible default) |
+| **Renderer fallback (when unset)** | `kind: client` (when both device & top-level `core` are omitted) | `kind: gateway` (when both device & top-level `core` are omitted) |
 | **Maintenance** | Distro package managers (`pacman`, `brew`) or official releases | Upstream Alpha packages/binaries (tracked separately from official releases) |
 | **Extra runtime state** | `cache.db` (selected nodes & Fake-IP) | Shared `cache.db` (Smart stats) + auto-downloaded `<HomeDir>/ASN.mmdb` when `prefer-asn: true` |
 
 ## Configuring `core` in `devices.local.yaml`
 
-Choose `core` per device based on your automatic node inventory and maintenance preference, and write `core:` explicitly in newly generated `devices.local.yaml` (omitting `core` keeps the backward-compatible fallback: `standard` on clients, `smart` on gateways). Switching `core: smart` changes **only** the enabled hidden region groups (`全网优选` plus any configured `regions`, e.g. `香港优选`, `日本优选`, `新加坡优选`, `美国优选`) to `type: smart` with `prefer-asn: true`, `uselightgbm: false`, `collectdata: false`, `lazy: true`, `empty-fallback: REJECT`, and top-level `lgbm-auto-update: false`—all visible business groups, AI fallback probes, optional fixed-egress listeners, `manual`/`reserve` zero health-check boundaries, `.mrs` rulesets, and DNS/TUN settings stay unchanged:
+Set `core` at top level as your personal baseline or per device when a specific machine needs a different core (**precedence: device `core` > top-level `core` > backward-compatible fallback `standard` on clients / `smart` on gateways**). Switching `core: smart` changes **only** the enabled hidden region groups (`全网优选` plus any configured `regions`, e.g. `香港优选`, `日本优选`, `新加坡优选`, `美国优选`) to `type: smart` with `prefer-asn: true`, `uselightgbm: false`, `collectdata: false`, `lazy: true`, `empty-fallback: REJECT`, and top-level `lgbm-auto-update: false`—all visible business groups, AI fallback probes, optional fixed-egress listeners, `manual`/`reserve` zero health-check boundaries, `.mrs` rulesets, and DNS/TUN settings stay unchanged:
 
 ```yaml
 devices:

@@ -105,8 +105,9 @@ services:
 fixed-egress: []
 
 # Optional shared top-level core and VPN/LAN exceptions (inherited by all devices;
-# per-device `core` overrides, while per-device `extra-fake-ip-filter` / `extra-rules`
-# append to top-level entries or clear them with `[]`).
+# precedence: device `core` > top-level `core` > fallback `standard` on clients / `smart` on gateways.
+# Device `extra-rules` match BEFORE shared `extra-rules`, `extra-fake-ip-filter` merges & deduplicates,
+# and either can be cleared per device with `[]` or `null`).
 # core: smart
 # extra-fake-ip-filter: ["vpn.example.com", "+.vpn.example.com"]
 # extra-rules: ["DOMAIN-SUFFIX,vpn.example.com,DIRECT"]
