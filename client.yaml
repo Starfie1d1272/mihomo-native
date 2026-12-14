@@ -11,7 +11,7 @@ external-controller-cors:
     - http://localhost:9090
   allow-private-network: false
 external-ui: ui
-external-ui-url: https://github.com/Zephyruso/zashboard/archive/refs/heads/gh-pages.zip
+external-ui-url: https://github.com/Starfie1d1272/zashboard/releases/latest/download/dist.zip
 
 tun:
   enable: true
