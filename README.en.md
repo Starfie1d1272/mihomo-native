@@ -47,7 +47,7 @@ Deploy or migrate this machine to Mihomo Native using AGENTS.md from https://git
 ## Day-to-Day Usage
 
 - **Always-on without daily upkeep**: Starts automatically at boot and updates subscriptions and `.mrs` rulesets on schedule—no desktop client or active AI agent needed for daily browsing.
-- **Zashboard UI**: Open `http://127.0.0.1:9090/ui/` on desktop (installable as a browser PWA). Closing the browser leaves the native background proxy service running uninterrupted.
+- **[Zashboard UI](https://github.com/Starfie1d1272/zashboard)**: Hosted from our independently maintained Mihomo-focused fork by default (open `http://127.0.0.1:9090/ui/` on desktop, installable as a browser PWA). Closing the browser leaves the native background proxy service running uninterrupted.
 - **Agent on demand**: Call on your agent only when you want to inspect egress, switch nodes, diagnose DNS/rule mismatches, or adjust routing.
 - **Offline recovery**: Use the local control helper created during deployment to check status, start/stop, restart, or roll back even if the proxy is down and your agent is offline.
 
