@@ -39,6 +39,7 @@ sudo launchctl kickstart -k system/com.mihomo.daemon
 - **Native DNS & residual proxies**: Verify Native DNS registration and post-stop restoration with `scutil --dns` (e.g. `198.18.0.2` under default config, returning to original DHCP/manual resolvers after stop) paired with real resolution and HTTP checks. Use `scutil --proxy` to check for residual system proxies left by a killed client and restore only the affected network service.
 - **Homebrew vs. standalone paths**: Apple Silicon (`/opt/homebrew`) and Intel (`/usr/local`) Homebrew prefixes differ; keep standalone Smart binaries separated from package-manager-managed files.
 - **KeepAlive lifecycle**: Because `com.mihomo.daemon.plist` sets `KeepAlive=true`, killing the process causes `launchd` to respawn it immediately—use `bootout` to stop, `bootstrap` to start, `kickstart -k` to restart, and `launchctl print` for unprivileged status checks.
+- **Log maintenance & rotation**: `com.mihomo.daemon.plist` writes stdout/stderr to `/var/log/mihomo.stdout.log` and `/var/log/mihomo.stderr.log`. Under `log-level: info`, clear or rotate logs in place (`sudo truncate -s 0 /var/log/mihomo.stdout.log` or a `/etc/newsyslog.d/` rule followed by a restart) rather than removing the file while Mihomo is running—unlinking an open log file leaves the daemon writing to a deleted inode until `sudo launchctl kickstart -k system/com.mihomo.daemon` recreates it.
 
 ## Verify
 
