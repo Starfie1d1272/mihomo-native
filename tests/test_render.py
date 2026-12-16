@@ -616,6 +616,44 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             render.validate_spec(bad_top_core)
 
+    def test_device_proxy_provider_overrides_merge_and_enforce_probe_boundary(self) -> None:
+        spec = copy.deepcopy(self.spec)
+        spec["devices"]["macos"]["proxy-providers"] = {
+            "provider-a": {
+                "proxy": "srv-relay",
+                "override": {"dialer-proxy": "出口链路"},
+            }
+        }
+        mac_cfg = render.render_device("macos", spec)
+        linux_cfg = render.render_device("linux", spec)
+
+        # Device-level provider overrides merge without wiping top-level fields or leaking to other devices
+        mac_pa = mac_cfg["proxy-providers"]["provider-a"]
+        self.assertEqual(mac_pa["proxy"], "srv-relay")
+        self.assertEqual(mac_pa["override"]["dialer-proxy"], "出口链路")
+        self.assertEqual(mac_pa["override"]["additional-prefix"], "[ProviderA] ")
+        self.assertEqual(mac_pa["url"], spec["providers"]["provider-a"]["url"])
+        self.assertNotIn("proxy", linux_cfg["proxy-providers"]["provider-a"])
+        self.assertNotIn("dialer-proxy", linux_cfg["proxy-providers"]["provider-a"]["override"])
+
+        # Enabling health-check on a manual/reserve-only provider at device level is still rejected
+        bad_spec = copy.deepcopy(self.spec)
+        bad_spec["devices"]["macos"]["proxy-providers"] = {
+            "provider-b": {"health-check": {"enable": True}}
+        }
+        with self.assertRaises(ValueError):
+            render.validate_spec(bad_spec)
+
+        # Unknown provider names and non-mapping overrides are rejected fail-fast
+        for bad_override in (
+            {"nonexistent": {"proxy": "srv-relay"}},
+            {"provider-a": None},
+        ):
+            bad_dev = copy.deepcopy(self.spec)
+            bad_dev["devices"]["macos"]["proxy-providers"] = bad_override
+            with self.assertRaises(ValueError):
+                render.validate_spec(bad_dev)
+
 
 if __name__ == "__main__":
     unittest.main()

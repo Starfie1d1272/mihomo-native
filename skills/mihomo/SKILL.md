@@ -24,6 +24,7 @@ Resolve the paths below directly from this Skill's installed root directory (e.g
 - **Full routing audits or node/IP quality evaluation**: Load `references/assessment.md` **first**, then run the full snapshot once and write it directly to a private temp file on the current platform (e.g. `python3 scripts/snapshot.py --include-nodes --include-rules --out "${TMPDIR:-/tmp}/snapshot.json"`, or `$env:TEMP\snapshot.json` in Windows PowerShell) rather than piping stdout through `tail` or re-running after a default snapshot.
 - **Routine diagnostics & ops (`scripts/snapshot.py`)**: Use the default `python3 scripts/snapshot.py` (stdlib-only, zero mutations/healthchecks, fail-fast, no secret output) instead of chaining dozens of `curl` calls.
 - **Safe isolated egress & IP lookups (`scripts/probe.py`)**: Use `python3 scripts/probe.py egress` (verifies `Selector` type + `listener.port <-> group` binding, ignores `NO_PROXY`, checkpoints progress, and performs best-effort restore + verification) and `python3 scripts/probe.py query` (deduplicated public-IP lookups without truncating JSON).
+- **Relay chains, restricted networks & headless servers**: Load `references/proxy-chains.md` on demand when configuring `dialer-proxy` relay groups, blocked DoH/node fallbacks, bypass-TUN probing, or headless Linux servers.
 
 ## Track A: Generic Mihomo Clients (Clash Verge Rev, Clash Party, FlClash, OpenClash)
 
@@ -78,6 +79,8 @@ If **your own checks succeed while the user's apps still fail**, or if **config 
 - **Probe history & metered providers**: historical `testUrl` entries can linger in `extra`; empty `history` means no recorded samples (failed tests may record `0` delay). Never run indiscriminate delay tests across pay-as-you-go manual-only providers, and remember `curl` HTTP 403 may be a Cloudflare JS challenge rather than broken browser access.
 - **Smart active probing & `policy-priority`**: Smart may penalize nodes on HTTP 429/451/Cloudflare challenges, and `policy-priority` can outweigh latency—check `/group/weights` and `/connections` before guessing.
 - **Bound streaming endpoints**: `/traffic`, `/memory`, and `/logs` stream indefinitely—always pass a timeout (e.g. `curl --max-time 5`).
+- **Safe process control & YAML edits**: never use broad `pkill -f` / `killall` (can kill the agent's own shell/SSH)—stop processes by exact PID, `launchctl`, or `systemctl`; edit YAML with a parser (`yaml.safe_load`/`safe_dump`), never multiline regexes.
+- **`-t` & cold-start blind spots**: `-t` does not catch empty rulesets or startup provider `EOF`—check `/providers/rules` (`ruleCount > 0`) and `/providers/proxies` live. HTTP rulesets without `path` cache at `rules/<md5(url)>` (no extension, zstd magic `28 b5 2f fd`—check magic/size against CDN error pages). `PUT /configs` (payload) is memory-only and reverts on restart—always persist atomically to `config.yaml`.
 
 ## Reporting
 

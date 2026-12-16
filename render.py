@@ -394,6 +394,25 @@ def validate_spec(spec: dict[str, Any]) -> None:
     for dev_name, dev_cfg in devices.items():
         if not isinstance(dev_cfg, dict):
             raise ValueError(f"Device '{dev_name}' must be a YAML mapping")
+        dev_providers = dev_cfg.get("proxy-providers")
+        if dev_providers is not None:
+            if not isinstance(dev_providers, dict):
+                raise ValueError(f"Device '{dev_name}' proxy-providers must be a YAML mapping")
+            for p_name, p_override in dev_providers.items():
+                if p_name not in providers:
+                    raise ValueError(
+                        f"Device '{dev_name}' proxy-providers references unknown provider '{p_name}'"
+                    )
+                if not isinstance(p_override, dict):
+                    raise ValueError(
+                        f"Device '{dev_name}' proxy-providers.{p_name} must be a YAML mapping"
+                    )
+                if p_name in no_probe_only:
+                    hc = p_override.get("health-check", {})
+                    if isinstance(hc, dict) and hc.get("enable", False):
+                        raise ValueError(
+                            f"Device '{dev_name}' cannot enable health-check on manual/reserve-only provider '{p_name}'"
+                        )
         kind = dev_cfg.get("kind")
         if kind not in ("client", "gateway"):
             raise ValueError(f"Device '{dev_name}' has invalid kind '{kind}'")
@@ -909,6 +928,7 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
         else {}
     )
     device_overrides = {k: v for k, v in device.items() if k not in DEVICE_META_KEYS}
+    device_provider_overrides = device_overrides.pop("proxy-providers", None)
 
     config = deep_merge(base_clean, profile_clean)
     config = deep_merge(config, device_overrides)
@@ -953,7 +973,10 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
             existing_listeners.append(lst)
         config["listeners"] = existing_listeners
 
-    config["proxy-providers"] = copy.deepcopy(spec.get("providers", {}))
+    merged_providers = copy.deepcopy(spec.get("providers", {}))
+    if isinstance(device_provider_overrides, dict):
+        merged_providers = deep_merge(merged_providers, device_provider_overrides)
+    config["proxy-providers"] = merged_providers
     config["proxy-groups"] = groups
     config["rules"] = rules
     return config

@@ -80,6 +80,12 @@
 
 2. Open Zashboard at [`http://127.0.0.1:9090/ui/`](http://127.0.0.1:9090/ui/) and verify your configured visible groups, loaded providers, DNS resolution, domestic direct routing, and enabled service egress. If startup or key checks fail, follow `Uninstall / Rollback` below.
 
+## Headless Server / Relay Notes
+
+`render.py` supports headless Linux servers directly via `kind: client` + `core: standard` + device-level overrides (no separate server template required; see `skills/mihomo/references/proxy-chains.md` for full examples):
+- Set `tun: { enable: false }`, `dns: { enhanced-mode: redir-host }` with domestic UDP resolvers, `external-ui: ""`, `external-ui-url: ""`, and explicit loopback ports (`port`, `socks-port`, `external-controller`) plus any inbound `listeners` and hidden `select` groups for pinned single-node exits. Bind proxy listeners to `127.0.0.1` or a private/mesh interface (or place them behind an authenticated TLS reverse proxy)—never expose unauthenticated listeners or Controller directly to the public internet.
+- On hosts that cannot reach `raw.githubusercontent.com` / GitHub Releases, pre-seed `rules/<md5(url)>` (verify zstd magic `28 b5 2f fd`) and `providers/<name>.yaml` (guards against startup provider `EOF`), configure a reachable ruleset update path (`proxy:` or mirror), and verify `/providers/rules` (`ruleCount > 0`) plus survival across `systemctl restart mihomo`.
+
 ## Update
 
 - **Config template or private settings**: pull updates (`git pull --ff-only`) and re-run `render.py --devices <private-spec> --target linux`. If the effective configuration changed (or runtime state requires a reload), follow the candidate validation, ACL, and atomic replacement steps in Path A above and run `sudo systemctl restart mihomo`; skip replacing and restarting when unchanged.
