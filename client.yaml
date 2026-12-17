@@ -51,9 +51,7 @@ dns:
     - "https://doh.pub/dns-query#DIRECT"
   direct-nameserver: *domestic_dns
   direct-nameserver-follow-policy: true
-  nameserver:
-    - "https://1.1.1.1/dns-query#国外流量"
-    - "https://1.0.0.1/dns-query#国外流量"
+  nameserver: *domestic_dns
   nameserver-policy:
     "rule-set:private":
       - system

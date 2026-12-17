@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import argparse
 import copy
+import ipaddress
 import os
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -509,6 +511,44 @@ def validate_spec(spec: dict[str, Any]) -> None:
         validate_extra_groups(extra_groups, set(), no_probe_only, f"Device '{dev_name}'")
 
 
+def lint_spec(spec: dict[str, Any]) -> list[str]:
+    """Return non-fatal hygiene warnings for redundant spec entries."""
+    warnings: list[str] = []
+
+    for dev_name, dev_cfg in (spec.get("devices") or {}).items():
+        if not isinstance(dev_cfg, dict):
+            continue
+
+        extra_rules = resolve_merged_list(spec, dev_cfg, "extra-rules", device_first=True)
+        if any(r.strip() == "RULE-SET,ads,REJECT" for r in extra_rules):
+            warnings.append(
+                f"Device '{dev_name}': 'RULE-SET,ads,REJECT' in extra-rules can use "
+                f"'enable-ads-rule: true' instead (note: moving it shifts ad blocking from "
+                f"extra-rules to the canonical ads section after service rules)"
+            )
+
+        tun = dev_cfg.get("tun")
+        excludes = tun.get("route-exclude-address") if isinstance(tun, dict) else None
+        if isinstance(excludes, list):
+            parsed: list[tuple[str, ipaddress.IPv4Network | ipaddress.IPv6Network]] = []
+            for raw_cidr in excludes:
+                try:
+                    parsed.append((str(raw_cidr), ipaddress.ip_network(str(raw_cidr), strict=False)))
+                except ValueError:
+                    continue
+            for i, (raw_a, net_a) in enumerate(parsed):
+                for j, (raw_b, net_b) in enumerate(parsed):
+                    if i == j or net_a.version != net_b.version:
+                        continue
+                    if net_a != net_b and net_a.subnet_of(net_b):
+                        warnings.append(
+                            f"Device '{dev_name}': tun.route-exclude-address entry '{raw_a}' "
+                            f"is redundant (already covered by '{raw_b}')"
+                        )
+                        break
+    return warnings
+
+
 def build_groups_and_routing(
     base: dict[str, Any],
     profile: dict[str, Any],
@@ -805,9 +845,12 @@ def build_groups_and_routing(
         ordered_bindings.append(("tiktok", tt_t, service_udp_guards["tiktok"], service_dns_enabled["tiktok"]))
 
     # 6. Emit rules and ordered DNS policies from the same bindings.
-    # Emit a DNS entry whenever a binding's target differs from the default `国外流量`
-    # OR when a subsequent DNS-enabled binding uses a different target (preventing
-    # overlapping rulesets such as google vs ai-non-cn or youtube vs google from diverging).
+    # Emit a DNS entry whenever a binding's target differs from `国外流量` OR when a
+    # subsequent DNS-enabled binding uses a different target (preventing overlapping
+    # rulesets such as google vs ai-non-cn or youtube vs google from diverging).
+    # When all services inherit `国外流量` (e.g. `services: {}`), no proxied service DNS
+    # entries are emitted—Fake-IP traffic resolves remotely on the proxy while any local
+    # fallback lookup uses the profile's default `nameserver` (direct domestic DoH).
     sections = base.get("rule-sections", {})
     rules: list[str] = []
     rules.extend(sections.get("local", []))
@@ -1028,6 +1071,8 @@ def main() -> None:
 
     spec = load_yaml(args.devices)
     validate_spec(spec)
+    for warning in lint_spec(spec):
+        print(f"[warn] {warning}", file=sys.stderr)
     targets = args.target or list(spec.get("devices", {}).keys())
     args.out_dir.mkdir(parents=True, exist_ok=True)
 

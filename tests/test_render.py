@@ -654,6 +654,43 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
             with self.assertRaises(ValueError):
                 render.validate_spec(bad_dev)
 
+    def test_desktop_default_nameserver_is_direct_domestic_without_fallback(self) -> None:
+        for name in ("linux", "windows", "macos"):
+            dns = self.rendered[name]["dns"]
+            self.assertNotIn("fallback", dns)
+            self.assertEqual(dns["nameserver"], dns["direct-nameserver"])
+            for server in dns["nameserver"]:
+                self.assertTrue(
+                    server.endswith("#DIRECT"),
+                    f"{name}: default nameserver '{server}' should resolve directly without proxy group dependency",
+                )
+
+        # In minimal mode (`services: {}`), services targeting `国外流量` intentionally
+        # inherit the direct domestic default nameserver rather than injecting proxied DoH.
+        minimal = copy.deepcopy(self.spec)
+        minimal["services"] = {}
+        min_dns = render.render_device("linux", minimal)["dns"]
+        self.assertEqual(min_dns["nameserver"], min_dns["direct-nameserver"])
+        for svc_rs in ("rule-set:openai", "rule-set:google", "rule-set:anthropic", "rule-set:ai-non-cn"):
+            self.assertNotIn(svc_rs, min_dns["nameserver-policy"])
+
+    def test_lint_spec_reports_hygiene_warnings(self) -> None:
+        spec = copy.deepcopy(self.spec)
+        spec["devices"]["gateway-home"]["extra-rules"] = ["RULE-SET,ads,REJECT"]
+        spec["devices"]["macos"]["tun"] = {
+            "dns-mode": "native",
+            "route-exclude-address": ["192.168.3.0/24", "192.168.0.0/16"],
+        }
+        warnings = render.lint_spec(spec)
+        self.assertTrue(
+            any("enable-ads-rule: true" in w and "after service rules" in w for w in warnings),
+            warnings,
+        )
+        self.assertTrue(
+            any("192.168.3.0/24" in w and "192.168.0.0/16" in w for w in warnings),
+            warnings,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
