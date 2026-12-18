@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This repository provides a clean, version-controlled, on-demand Mihomo setup for native Linux, macOS, and Windows desktops, plus OpenClash gateways.
+This repository provides a clean, version-controlled, on-demand Mihomo setup for native Linux, macOS, and Windows desktops, plus OpenWrt native (`procd`) and OpenClash gateways.
 
 When asked to install, configure, migrate, update, or troubleshoot this project, adapt to the user's actual machine, node inventory, and preferences instead of blindly applying a fixed template or interrogating the user item-by-item.
 
@@ -14,6 +14,7 @@ When asked to install, configure, migrate, update, or troubleshoot this project,
 - `base.yaml`: shared `.mrs` rulesets, baseline rules, and region filters.
 - `client.yaml`: shared desktop baseline (MIPS TUN, Fake-IP DNS, Zashboard).
 - `gateway.yaml`: shared OpenClash gateway baseline (Smart region groups).
+- `gateway-native.yaml`: shared native OpenWrt (`procd` + `fw4`) gateway baseline (Smart region groups, loopback-only API by default).
 - `render.py`: deterministic YAML generator (on-demand `regions`, `services`, `fixed-egress`, `extra-proxy-groups`, and per-device `core: standard | smart`).
 - `deploy/core-selection.md`: Standard vs. Smart core comparison, install sources, upgrade safety, and switching guide.
 - `deploy/{platform}/README.md`: platform installation, verification, update, and rollback commands.
@@ -76,7 +77,7 @@ Once product choices and any genuine blockers are resolved, proceed directly thr
 
 ### 5. Deploy safely
 
-Follow `deploy/{platform}/README.md` (`linux`, `macos`, `windows`, or `openclash`) and `deploy/core-selection.md`:
+Follow `deploy/{platform}/README.md` (`linux`, `macos`, `windows`, `openwrt`, or `openclash`) and `deploy/core-selection.md`:
 - **Execute authorized actions directly**: execute privileged steps via native OS authorization (`sudo`/Polkit, macOS `osascript ... with administrator privileges`, Windows UAC) using restricted staging dirs—only ask the user to run commands manually when genuinely blocked. Never ask for admin passwords or passwordless `sudo`.
 - **Desktop config permission model**: on desktop deployments (`macos`, `linux`, `windows`), keep deployed `config.yaml` write-owned by `root`/`SYSTEM` while granting a read-only ACL to the specific device owner on `config.yaml.new` before atomic replacement (per `deploy/{platform}/README.md`; note that Linux POSIX ACLs may display `0640+` due to the ACL mask, so verify effective readability by the owner rather than relying on raw mode bits) so unprivileged local diagnostics (`snapshot.py` / `probe.py`) work without `0644` or elevating agents. Leave OpenClash router permissions unchanged.
 - Keep binary, config, and service definition aligned; back up all three before switching cores; keep the deployed filename stable (`config.yaml`) so `cache.db` persists.

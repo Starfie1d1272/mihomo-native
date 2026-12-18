@@ -167,7 +167,9 @@ devices:
       - "+.vpn.example.com"
 
   gateway-home:
-    kind: gateway
+    kind: gateway-native
+    # Native OpenWrt gateway (procd + fw4 nftables DNS hijack + Zashboard; see deploy/openwrt/README.md).
+    # Defaults to `external-controller: 127.0.0.1:9090`; override to `0.0.0.0:9090` only together with a strong `secret`.
     # Set `core: standard` or `core: smart` explicitly (fallback when omitted is `smart`).
     # Any device block can override top-level `regions`, `services`, or `fixed-egress` (e.g. `services: {}`, `fixed-egress: []`).
     # Opt-in ad blocking (disabled by default to avoid breaking apps):

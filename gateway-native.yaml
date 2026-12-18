@@ -1,0 +1,117 @@
+# Shared native OpenWrt gateway baseline (procd + fw4 nftables DNS hijack + Zashboard)
+# Use `kind: gateway-native` when running Mihomo directly on OpenWrt without OpenClash.
+# Gateways default to `core: smart` (vernesong/mihomo) and inherit shared probe defaults from
+# base.yaml. Set `core: standard` per device if running official MetaCubeX/mihomo instead.
+
+mixed-port: 7893
+allow-lan: true
+bind-address: "*"
+ipv6: false
+keep-alive-interval: 15
+keep-alive-idle: 600
+
+# Keep controller on loopback by default so public configs never expose an unauthenticated LAN API.
+# Override to `0.0.0.0:9090` in your private devices.local.yaml only together with a strong `secret`.
+external-controller: 127.0.0.1:9090
+external-controller-cors:
+  allow-origins:
+    - http://127.0.0.1:9090
+    - http://localhost:9090
+  allow-private-network: false
+external-ui: ui
+external-ui-url: https://github.com/Starfie1d1272/zashboard/releases/latest/download/dist.zip
+
+experimental:
+  quic-go-disable-gso: true
+
+tun:
+  enable: true
+  stack: system
+  device: utun
+  auto-route: true
+  auto-detect-interface: true
+  dns-hijack:
+    - any:53
+    - tcp://any:53
+  endpoint-independent-nat: true
+  gso: true
+  route-exclude-address:
+    - 10.0.0.0/8
+    - 100.64.0.0/10
+    - 127.0.0.0/8
+    - 169.254.0.0/16
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 224.0.0.0/4
+    - 240.0.0.0/4
+    - 223.5.5.5/32
+    - 119.29.29.29/32
+    - 114.114.114.114/32
+
+dns:
+  enable: true
+  listen: 0.0.0.0:7874
+  ipv6: false
+  prefer-h3: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter-mode: blacklist
+  fake-ip-filter:
+    - "*.lan"
+    - "*.local"
+    - "+.arpa"
+    - "localhost.ptlogin2.qq.com"
+    - "captive.apple.com"
+    - "connectivitycheck.gstatic.com"
+    - "*.msftconnecttest.com"
+    - "*.msftncsi.com"
+    - "rule-set:private"
+    - "rule-set:ntp"
+    - "rule-set:stun"
+    - "rule-set:cn-domain"
+  respect-rules: true
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+    - 114.114.114.114
+  proxy-server-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+    - 114.114.114.114
+  direct-nameserver: &domestic_dns
+    - "https://dns.alidns.com/dns-query#DIRECT"
+    - "https://doh.pub/dns-query#DIRECT"
+  direct-nameserver-follow-policy: true
+  nameserver: *domestic_dns
+  nameserver-policy:
+    "rule-set:google-cn": *domestic_dns
+    "rule-set:cn-domain,steam-cn,game-download-cn,games-cn,nvidia-cn,microsoft-cn,apple-cn": *domestic_dns
+
+sniffer:
+  enable: true
+  force-dns-mapping: true
+  parse-pure-ip: true
+  override-destination: false
+  sniff:
+    QUIC:
+      ports: [443]
+    TLS:
+      ports: [443, 8443]
+    HTTP:
+      ports: [80, 8080-8880]
+      override-destination: false
+  force-domain:
+    - "+.netflix.com"
+    - "+.nflxvideo.net"
+    - "+.amazonaws.com"
+    - "+.media.dssott.com"
+  skip-domain:
+    - "Mijia Cloud"
+    - "dlg.io.mi.com"
+    - "+.oray.com"
+    - "+.sunlogin.net"
+    - "+.push.apple.com"
+
+lgbm-auto-update: false
+
+enable-ads-rule: false

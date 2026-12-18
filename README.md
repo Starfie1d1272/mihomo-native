@@ -42,7 +42,7 @@ npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 
 1. **自动盘点**：识别 OS/架构、现有客户端（含全部已保存订阅与自定义覆写）、本地节点缓存（脱敏处理，不盲目全量测速）与网络例外。
 2. **推荐优先**：按真实节点库存预选合理方案（内核选型、订阅角色、AI 分流或固定出口），在一次精简确认后自动完成剩余部署，不搞冗长问卷。
-3. **验证切换与离线恢复**：`mihomo -t` 校验后原子替换，配置系统服务（`systemd` / `launchd` / WinSW / OpenClash）+ Zashboard，交付面向日常使用的操作指引与本地离线恢复入口。
+3. **验证切换与离线恢复**：`mihomo -t` 校验后原子替换，配置系统服务（`systemd` / `launchd` / WinSW / OpenWrt `procd` / OpenClash）+ Zashboard，交付面向日常使用的操作指引与本地离线恢复入口。
 
 ## 部署后的日常使用
 
@@ -65,11 +65,11 @@ npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 
 ```mermaid
 flowchart LR
-    A["公共模板 (base / client / gateway.yaml)"] --> R["render.py (确定性离线合成)"]
+    A["公共模板 (base / client / gateway / gateway-native.yaml)"] --> R["render.py (确定性离线合成)"]
     B["私有配置 (devices.local.yaml · 仓库外)"] --> R
     R --> C["标准 Mihomo YAML (无需额外运行时)"]
     C --> D["Linux (systemd) / macOS (launchd) / Windows (WinSW)"]
-    C --> E["OpenWrt 路由器 (OpenClash)"]
+    C --> E["OpenWrt 路由器 (原生 procd / OpenClash)"]
     D --> F["Zashboard Web UI + Controller API"]
     E --> F
     G["AI Agent + skills/mihomo/SKILL.md"] --> F
@@ -133,6 +133,7 @@ flowchart LR
    - [Linux (systemd)](./deploy/linux/README.md)
    - [macOS (launchd)](./deploy/macos/README.md)
    - [Windows (WinSW)](./deploy/windows/README.md)
+   - [OpenWrt (原生 Mihomo / procd)](./deploy/openwrt/README.md)
    - [OpenWrt (OpenClash)](./deploy/openclash/README.md)
    - [内核选型指南 (Standard vs. Smart)](./deploy/core-selection.md)
    - [多设备私有配置同步](./deploy/multi-device.md)

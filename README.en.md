@@ -42,7 +42,7 @@ Deploy or migrate this machine to Mihomo Native using AGENTS.md from https://git
 
 1. **Preflight**: Detect OS/arch, existing proxy clients (including all saved subscription profiles and custom overrides), local provider caches (redacted, no blind all-node probing), and network exceptions.
 2. **Recommend first**: Propose a tailored plan with recommended defaults (core choice, subscription roles, AI routing, or fixed listeners) in one compact confirmation pass—never a multi-turn questionnaire bot.
-3. **Validate, deploy & deliver offline recovery**: Validate with `mihomo -t`, swap atomically into your OS service manager (`systemd` / `launchd` / WinSW / OpenClash) + Zashboard, and hand off a plain-language usage guide plus a local offline recovery entry.
+3. **Validate, deploy & deliver offline recovery**: Validate with `mihomo -t`, swap atomically into your OS service manager (`systemd` / `launchd` / WinSW / OpenWrt `procd` / OpenClash) + Zashboard, and hand off a plain-language usage guide plus a local offline recovery entry.
 
 ## Day-to-Day Usage
 
@@ -65,11 +65,11 @@ Deploy or migrate this machine to Mihomo Native using AGENTS.md from https://git
 
 ```mermaid
 flowchart LR
-    A["Public templates (base / client / gateway.yaml)"] --> R["render.py (deterministic offline render)"]
+    A["Public templates (base / client / gateway / gateway-native.yaml)"] --> R["render.py (deterministic offline render)"]
     B["Private spec (devices.local.yaml · outside repo)"] --> R
     R --> C["Standard Mihomo YAML (no extra runtime)"]
     C --> D["Linux (systemd) / macOS (launchd) / Windows (WinSW)"]
-    C --> E["OpenWrt Router (OpenClash)"]
+    C --> E["OpenWrt Router (native procd / OpenClash)"]
     D --> F["Zashboard Web UI + Controller API"]
     E --> F
     G["AI Agent + skills/mihomo/SKILL.md"] --> F
@@ -133,6 +133,7 @@ flowchart LR
    - [Linux (systemd)](./deploy/linux/README.md)
    - [macOS (launchd)](./deploy/macos/README.md)
    - [Windows (WinSW)](./deploy/windows/README.md)
+   - [OpenWrt (Native Mihomo / procd)](./deploy/openwrt/README.md)
    - [OpenWrt (OpenClash)](./deploy/openclash/README.md)
    - [Core Selection Guide (Standard vs. Smart)](./deploy/core-selection.md)
    - [Multi-Device Private Sync](./deploy/multi-device.md)

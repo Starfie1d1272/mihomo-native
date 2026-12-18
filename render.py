@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministic Mihomo config renderer.
 
-Combines base.yaml + (client.yaml | gateway.yaml) + a private device specification
+Combines base.yaml + (client.yaml | gateway.yaml | gateway-native.yaml) + a private device specification
 into a standard Mihomo YAML configuration without introducing a template DSL.
 """
 
@@ -43,6 +43,8 @@ def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]
     return result
 
 
+VALID_KINDS = ("client", "gateway", "gateway-native")
+GATEWAY_KINDS = ("gateway", "gateway-native")
 VALID_CORES = ("standard", "smart")
 SMART_ONLY_GROUP_KEYS = (
     "prefer-asn",
@@ -163,7 +165,7 @@ def resolve_core(kind: str, device: dict[str, Any], spec: dict[str, Any] | None 
     if core is None and spec is not None:
         core = spec.get("core")
     if core is None:
-        return "smart" if kind == "gateway" else "standard"
+        return "smart" if kind in GATEWAY_KINDS else "standard"
     if core not in VALID_CORES:
         raise ValueError(f"Invalid core '{core}': expected one of {VALID_CORES}")
     return str(core)
@@ -416,7 +418,7 @@ def validate_spec(spec: dict[str, Any]) -> None:
                             f"Device '{dev_name}' cannot enable health-check on manual/reserve-only provider '{p_name}'"
                         )
         kind = dev_cfg.get("kind")
-        if kind not in ("client", "gateway"):
+        if kind not in VALID_KINDS:
             raise ValueError(f"Device '{dev_name}' has invalid kind '{kind}'")
         core = resolve_core(kind, dev_cfg, spec)
         resolve_merged_list(spec, dev_cfg, "extra-rules")
@@ -523,8 +525,8 @@ def lint_spec(spec: dict[str, Any]) -> list[str]:
         if any(r.strip() == "RULE-SET,ads,REJECT" for r in extra_rules):
             warnings.append(
                 f"Device '{dev_name}': 'RULE-SET,ads,REJECT' in extra-rules can use "
-                f"'enable-ads-rule: true' instead (note: moving it shifts ad blocking from "
-                f"extra-rules to the canonical ads section after service rules)"
+                f"'enable-ads-rule: true' instead (canonical ads section runs right after "
+                f"extra-rules and before service rules)"
             )
 
         tun = dev_cfg.get("tun")
@@ -546,6 +548,18 @@ def lint_spec(spec: dict[str, Any]) -> list[str]:
                             f"is redundant (already covered by '{raw_b}')"
                         )
                         break
+
+        controller = dev_cfg.get("external-controller")
+        if isinstance(controller, str) and controller.strip():
+            host = controller.strip().rsplit(":", 1)[0].strip("[]").lower()
+            is_loopback = host in ("127.0.0.1", "localhost", "::1")
+            effective_secret = dev_cfg["secret"] if "secret" in dev_cfg else spec.get("secret")
+            has_secret = bool(effective_secret)
+            if not is_loopback and not has_secret:
+                warnings.append(
+                    f"Device '{dev_name}': external-controller '{controller}' listens beyond "
+                    f"loopback without a 'secret' (set secret in devices.local.yaml or inject on target)"
+                )
     return warnings
 
 
@@ -856,6 +870,10 @@ def build_groups_and_routing(
     rules.extend(sections.get("local", []))
     rules.extend(resolve_merged_list(spec, device, "extra-rules", device_first=True))
 
+    enable_ads = device.get("enable-ads-rule", profile.get("enable-ads-rule", False))
+    if enable_ads:
+        rules.extend(sections.get("ads", []))
+
     profile_dns = profile.get("dns") if isinstance(profile.get("dns"), dict) else {}
     domestic_dns = copy.deepcopy(
         profile_dns.get("direct-nameserver")
@@ -881,10 +899,6 @@ def build_groups_and_routing(
                 f"https://1.1.1.1/dns-query#{target}",
                 f"https://1.0.0.1/dns-query#{target}",
             ]
-
-    enable_ads = device.get("enable-ads-rule", profile.get("enable-ads-rule", False))
-    if enable_ads:
-        rules.extend(sections.get("ads", []))
 
     direct_rules = list(sections.get("direct", []))
     if device.get("cn-ip-no-resolve", False):
@@ -941,7 +955,7 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
 
     device = copy.deepcopy(devices[device_name])
     kind = device.pop("kind")
-    if kind not in ("client", "gateway"):
+    if kind not in VALID_KINDS:
         raise SystemExit(f"Invalid kind '{kind}' for device '{device_name}'")
     core = resolve_core(kind, device, spec)
 

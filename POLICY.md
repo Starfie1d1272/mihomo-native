@@ -1,6 +1,6 @@
 # Canonical Proxy Policy — Native Mihomo & On-Demand Convergence
 
-一套业务策略事实源（`base.yaml` + `render.py`），两个实现形态（桌面原生 Mihomo + Zashboard；路由器 OpenClash 网关），按用户实际节点库存与业务需求确定性渲染出标准 Mihomo 配置。
+一套业务策略事实源（`base.yaml` + `render.py`），三种部署形态（桌面原生 Mihomo + Zashboard；OpenWrt 原生 Mihomo 网关；路由器 OpenClash 网关），按用户实际节点库存与业务需求确定性渲染出标准 Mihomo 配置。
 
 ## 1. 核心架构原则
 
@@ -45,11 +45,11 @@
   - macOS：root `launchd` LaunchDaemon + `tun.dns-mode: native`（迁移验收睡眠唤醒、Wi-Fi 切换与认证页后退役 GUI）。
 - **Fake-IP 过滤与 Split DNS 保护**：保持 `fake-ip-filter` 精简（仅放局域网、认证页、NTP/STUN 与私有 VPN 域名）；保持 `direct-nameserver-follow-policy: true`，并确保设备级 `dns.nameserver-policy`（如 macOS 的 `rule-set:private -> dhcp://en0`）在合并动态服务 DNS 策略时不被覆盖。
 
-## 3. 网关端边界（OpenClash）
+## 3. 网关端边界（OpenWrt 原生 Mihomo / OpenClash）
 
-- 路由器保留 OpenClash 承担 Dnsmasq、OpenWrt 防火墙与 LAN MAC/IP 绕过职责，共享 `base.yaml` 业务策略。
-- 地区能力层按设备 `core` 设置运行（启用 `core: smart` 时保持 `type: smart`、`prefer-asn: true`、`uselightgbm: false`、`collectdata: false`，并保留必要的 ASN/MMDB 依赖检查）。
-- 家庭网关按需保留 IPv6 与 NAS/DDNS/BT 例外；低内存路由器保持 `geodata-loader: memconservative` 与 `uselightgbm: false`。
+- **OpenWrt 原生网关（`kind: gateway-native`）**：由 `procd` 直接托管 Mihomo，通过薄 `fw4` nftables 片段（`/etc/nftables.d/50-mihomo-dns.nft`）将 LAN DNS 劫持到 Mihomo `:7874`，仅将本地域名（如 `+.lan`）转发给本机 `dnsmasq`；默认 `external-controller: 127.0.0.1:9090`，仅在配置强 `secret` 时显式放开到局域网。详见 [`deploy/openwrt/README.md`](./deploy/openwrt/README.md)。
+- **OpenClash 网关（`kind: gateway`）**：保留 OpenClash 承担 Dnsmasq、OpenWrt 防火墙与 LAN MAC/IP 绕过职责，共享 `base.yaml` 业务策略。
+- 地区能力层按设备 `core` 设置运行（启用 `core: smart` 时保持 `type: smart`、`prefer-asn: true`、`uselightgbm: false`、`collectdata: false`，并保留必要的 ASN/MMDB 依赖检查）；低内存路由器保持 `geodata-loader: memconservative` 与 `uselightgbm: false`。
 
 ## 4. 安全与公开边界
 

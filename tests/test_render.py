@@ -540,7 +540,11 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
         self.assertLess(rules.index("RULE-SET,google-cn,DIRECT"), rules.index("RULE-SET,youtube,香港优选"))
         self.assertLess(rules.index("RULE-SET,youtube,香港优选"), rules.index("RULE-SET,google,Google"))
         self.assertIn("RULE-SET,tiktok,日本优选", rules)
-        self.assertIn("RULE-SET,ads,REJECT", gw_cfg["rules"])
+        gw_rules = gw_cfg["rules"]
+        self.assertIn("RULE-SET,ads,REJECT", gw_rules)
+        self.assertLess(gw_rules.index("RULE-SET,ads,REJECT"), gw_rules.index("RULE-SET,google-cn,DIRECT"))
+        self.assertLess(gw_rules.index("RULE-SET,google-cn,DIRECT"), gw_rules.index("RULE-SET,youtube,香港优选"))
+        self.assertLess(gw_rules.index("RULE-SET,youtube,香港优选"), gw_rules.index("RULE-SET,google,Google"))
         self.assertNotIn("RULE-SET,ads,REJECT", rules)
 
         for main_rule, udp_guard in (
@@ -674,21 +678,93 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
         for svc_rs in ("rule-set:openai", "rule-set:google", "rule-set:anthropic", "rule-set:ai-non-cn"):
             self.assertNotIn(svc_rs, min_dns["nameserver-policy"])
 
+    def test_gateway_native_profile_and_ads_rule_ordering(self) -> None:
+        # Default example `gateway-home` uses `kind: gateway-native` with loopback-only controller
+        default_gw = self.rendered["gateway-home"]
+        self.assertEqual(default_gw["external-controller"], "127.0.0.1:9090")
+        self.assertEqual(default_gw["mixed-port"], 7893)
+        for legacy_port in ("port", "socks-port", "redir-port", "tproxy-port"):
+            self.assertNotIn(legacy_port, default_gw)
+        self.assertNotIn("mtu", default_gw["tun"])
+
+        spec = copy.deepcopy(self.spec)
+        spec["devices"]["gateway-home"].update(
+            {
+                "kind": "gateway-native",
+                "enable-ads-rule": True,
+                "extra-rules": ["DOMAIN-SUFFIX,allow.ads.local,DIRECT"],
+                "dns": {"nameserver-policy": {"+.lan": ["127.0.0.1:5300"]}},
+                "external-controller": "0.0.0.0:9090",
+                "secret": "test-secret",
+                "external-controller-cors": {
+                    "allow-origins": ["http://192.168.3.2:9090"],
+                    "allow-private-network": True,
+                },
+            }
+        )
+        cfg = render.render_device("gateway-home", spec)
+
+        self.assertTrue(cfg["allow-lan"])
+        self.assertEqual(cfg["external-controller"], "0.0.0.0:9090")
+        self.assertEqual(cfg["secret"], "test-secret")
+        self.assertEqual(cfg["tun"]["stack"], "system")
+        self.assertEqual(cfg["tun"]["device"], "utun")
+        self.assertEqual(cfg["dns"]["listen"], "0.0.0.0:7874")
+        self.assertEqual(cfg["dns"]["nameserver-policy"]["+.lan"], ["127.0.0.1:5300"])
+        self.assertNotIn("geodata-mode", cfg)
+        self.assertNotIn("fallback", cfg["dns"])
+        self.assertIs(cfg["lgbm-auto-update"], False)
+        region_group = next(g for g in cfg["proxy-groups"] if g["name"] == "全网优选")
+        self.assertEqual(region_group["type"], "smart")
+
+        rules = cfg["rules"]
+        self.assertLess(rules.index("RULE-SET,private-ip,DIRECT,no-resolve"), rules.index("DOMAIN-SUFFIX,allow.ads.local,DIRECT"))
+        self.assertLess(rules.index("DOMAIN-SUFFIX,allow.ads.local,DIRECT"), rules.index("RULE-SET,ads,REJECT"))
+        self.assertLess(rules.index("RULE-SET,ads,REJECT"), rules.index("RULE-SET,openai,AI"))
+        self.assertLess(rules.index("RULE-SET,openai,AI"), rules.index("RULE-SET,google-cn,DIRECT"))
+        self.assertLess(rules.index("RULE-SET,google-cn,DIRECT"), rules.index("RULE-SET,google,国外流量"))
+        self.assertLess(rules.index("RULE-SET,google,国外流量"), rules.index("RULE-SET,ai-non-cn,AI"))
+        self.assertLess(rules.index("RULE-SET,ai-non-cn,AI"), rules.index("RULE-SET,cn-domain,DIRECT"))
+        self.assertEqual(rules[-1], "MATCH,国外流量")
+
+        std_spec = copy.deepcopy(spec)
+        std_spec["devices"]["gateway-home"]["core"] = "standard"
+        std_cfg = render.render_device("gateway-home", std_spec)
+        self.assertNotIn("lgbm-auto-update", std_cfg)
+        std_region = next(g for g in std_cfg["proxy-groups"] if g["name"] == "全网优选")
+        self.assertEqual(std_region["type"], "url-test")
+
     def test_lint_spec_reports_hygiene_warnings(self) -> None:
         spec = copy.deepcopy(self.spec)
         spec["devices"]["gateway-home"]["extra-rules"] = ["RULE-SET,ads,REJECT"]
+        spec["devices"]["gateway-home"]["external-controller"] = "0.0.0.0:9090"
         spec["devices"]["macos"]["tun"] = {
             "dns-mode": "native",
             "route-exclude-address": ["192.168.3.0/24", "192.168.0.0/16"],
         }
         warnings = render.lint_spec(spec)
         self.assertTrue(
-            any("enable-ads-rule: true" in w and "after service rules" in w for w in warnings),
+            any("enable-ads-rule: true" in w and "before service rules" in w for w in warnings),
             warnings,
         )
         self.assertTrue(
             any("192.168.3.0/24" in w and "192.168.0.0/16" in w for w in warnings),
             warnings,
+        )
+        self.assertTrue(
+            any("0.0.0.0:9090" in w and "secret" in w for w in warnings),
+            warnings,
+        )
+
+        # Device-level empty secret overrides top-level secret and must still warn
+        override_spec = copy.deepcopy(self.spec)
+        override_spec["secret"] = "top-level-secret"
+        override_spec["devices"]["gateway-home"]["external-controller"] = "0.0.0.0:9090"
+        override_spec["devices"]["gateway-home"]["secret"] = ""
+        override_warnings = render.lint_spec(override_spec)
+        self.assertTrue(
+            any("0.0.0.0:9090" in w and "secret" in w for w in override_warnings),
+            override_warnings,
         )
 
 

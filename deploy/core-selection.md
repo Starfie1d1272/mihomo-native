@@ -1,6 +1,6 @@
 # Core Selection Guide: Standard Mihomo vs. Mihomo Smart
 
-`mihomo-native` supports both the official **Standard Mihomo** core and the **Mihomo Smart** core on desktops and OpenClash gateways. Both cores share the exact same routing rules (`.mrs`), DNS policy, on-demand service/fixed-egress groups, and Zashboard interface—only the **enabled hidden region groups** (when `roles.automatic` is non-empty) change their selection strategy.
+`mihomo-native` supports both the official **Standard Mihomo** core and the **Mihomo Smart** core on desktops and OpenWrt gateways (native `procd` or OpenClash). Both cores share the exact same routing rules (`.mrs`), DNS policy, on-demand service/fixed-egress groups, and Zashboard interface—only the **enabled hidden region groups** (when `roles.automatic` is non-empty) change their selection strategy.
 
 ## Quick Comparison
 
@@ -9,7 +9,7 @@
 | **Upstream** | [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo/releases) (stable releases) | [vernesong/mihomo](https://github.com/vernesong/mihomo/releases/tag/Prerelease-Alpha) (rolling Alpha-Smart) |
 | **Region selection** | `url-test` (active latency probe with `tolerance: 50`) | `smart` (live connection success, latency, throughput, target/ASN affinity, failure penalty) |
 | **Recommended for (heuristic)** | Small automatic pools (e.g. `<= 5` nodes with few per region) or pure-manual/self-hosted pools, predictable latency selection, low-RAM routers, or official stable / package-manager updates | Larger automatic pools (e.g. `> 5` nodes overall or `> 3` within a region), multi-provider setups where probe latency diverges from real throughput, or `policy-priority` weighting |
-| **Renderer fallback (when unset)** | `kind: client` (when both device & top-level `core` are omitted) | `kind: gateway` (when both device & top-level `core` are omitted) |
+| **Renderer fallback (when unset)** | `kind: client` (when both device & top-level `core` are omitted) | `kind: gateway` / `gateway-native` (when both device & top-level `core` are omitted) |
 | **Maintenance** | Distro package managers (`pacman`, `brew`) or official releases | Upstream Alpha packages/binaries (tracked separately from official releases) |
 | **Extra runtime state** | `cache.db` (selected nodes & Fake-IP) | Shared `cache.db` (Smart stats) + auto-downloaded `<HomeDir>/ASN.mmdb` when `prefer-asn: true` |
 
@@ -45,7 +45,7 @@ Smart publishes rolling Alpha builds under [vernesong/mihomo `Prerelease-Alpha`]
 - **Linux**: `.gz`, `.deb`, `.rpm`, and Arch `.pkg.tar.zst` assets are published directly on `Prerelease-Alpha`. To avoid package managers (`pacman`, `apt`, `dnf`) silently replacing Smart with official Mihomo—or to make A/B rollback trivial—you can either install Smart to `/usr/local/bin/mihomo-smart` and point a `systemd` drop-in (`systemctl edit mihomo`) at it, or hold/ignore the distro `mihomo` package if using the upstream package.
 - **macOS**: `mihomo-darwin-arm64-alpha-smart-{sha}.gz` (Apple Silicon) and `mihomo-darwin-amd64-alpha-smart-{sha}.gz` (Intel). Keep the standalone binary separated from Homebrew-managed paths (see [`macos/README.md`](./macos/README.md)) and update `ProgramArguments` in `com.mihomo.daemon.plist` to match.
 - **Windows**: `mihomo-windows-amd64-alpha-smart-{sha}.zip` and `mihomo-windows-arm64-alpha-smart-{sha}.zip`. Replace `C:\ProgramData\mihomo\mihomo.exe` while the WinSW service is stopped.
-- **OpenWrt**: Managed via OpenClash's Smart-capable `clash_meta` core.
+- **OpenWrt**: Install the matching architecture binary directly to `/usr/bin/mihomo` for native `procd` deployments (`deploy/openwrt/README.md`), or use OpenClash's Smart-capable `clash_meta` core.
 
 ## Upgrading & Switching Cores Safely
 

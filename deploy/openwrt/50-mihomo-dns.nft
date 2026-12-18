@@ -1,0 +1,4 @@
+chain mihomo_dns_hijack {
+	type nat hook prerouting priority dstnat; policy accept;
+	iifname "br-lan" meta l4proto { tcp, udp } th dport 53 counter redirect to :7874 comment "mihomo: DNS hijack to 7874"
+}
