@@ -47,7 +47,7 @@ npx skills add Starfie1d1272/mihomo-native --skill mihomo -g
 ## 部署后的日常使用
 
 - **开机自动运行，无需日常维护**：代理随系统服务自启，订阅和 `.mrs` 规则按周期自动更新；不需要打开桌面客户端，也不需要 AI 一直在线。
-- **[Zashboard 面板](https://github.com/Starfie1d1272/zashboard)**：默认托管自独立维护的 Mihomo 专属分支（桌面访问 `http://127.0.0.1:9090/ui/`，建议安装为浏览器 PWA）；关闭浏览器窗口后，后台原生代理服务依然常驻运行。
+- **[Zashboard 面板](https://github.com/Starfie1d1272/zashboard)**：默认托管基于已归档原项目独立维护的 Zashboard（桌面访问 `http://127.0.0.1:9090/ui/`，建议安装为浏览器 PWA）；关闭浏览器窗口后，后台原生代理服务依然常驻运行。
 - **AI Agent 按需介入**：遇到慢节点、AI 出口异常或新需求时，再用自然语言让装好 Skill 的 Agent 诊断或切换。
 - **本地离线恢复入口**：即使代理故障或断网连不上 AI，也可以用部署时由 Agent 生成的本地控制命令一键启停、查看状态或回滚。
 
@@ -146,6 +146,10 @@ flowchart LR
 - **默认分流基线**：面向中国大陆网络环境（国内域名/IP 及 Steam、游戏平台、NVIDIA、Microsoft、Apple 国区下载直连，其余流量按需代理），使用官方 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat) `.mrs` 规则集。
 - **非官方声明**：本项目是基于 Mihomo 的独立开源配置框架与 Skill，非 MetaCubeX 官方客户端或内核分支。
 - **Non-Goals**：本项目不是新的 GUI 代理客户端、不是订阅转换后端、不引入自研模板 DSL、不运行额外守护进程，也不托管任何节点或订阅链接。
+
+## 相关项目
+
+- [Cexing（策星）](https://github.com/Starfie1d1272/Cexing)：HarmonyOS 原生代理客户端。
 
 ## 许可证
 
