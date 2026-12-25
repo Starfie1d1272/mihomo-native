@@ -5,11 +5,11 @@ Run Mihomo directly on OpenWrt 24.10+ (`fw4` / nftables + `procd`) without OpenC
 ## 1. Topology Assumptions & Security Baseline
 
 - **Loopback-only API by default**: `gateway-native.yaml` binds `external-controller` to `127.0.0.1:9090`. Only override it to `0.0.0.0:9090` (or your LAN IP) when a strong `secret` is configured in `config.yaml` — CORS does not replace API authentication.
-- **Interface & side-router assumptions**: `50-mihomo-dns.nft` redirects all TCP/UDP `:53` arriving on `br-lan` to `:7874`. Adjust `iifname` to match your LAN bridge and verify ordering if another DNAT rule already intercepts port `53`. For single-arm side-router topologies, keep LAN masquerade enabled in `/etc/config/firewall` and disable ICMP redirects (`99-side-router.conf`).
+- **All-LAN DNS & side-router assumptions**: `50-mihomo-dns.nft` redirects all TCP/UDP `:53` arriving on `br-lan` to `:7874`. Adjust `iifname` to match your LAN bridge and verify ordering if another DNAT rule already intercepts port `53`. This static redirect is intended for a dedicated all-LAN DNS takeover. For main routers with mixed client roles or DNS recovery requirements, keep `dnsmasq` on port 53 and capture only the intended clients while Mihomo is healthy; see [OpenWrt gateway routing and DNS](../../skills/mihomo/references/openwrt-gateway.md). For single-arm side-router topologies, keep LAN masquerade enabled in `/etc/config/firewall` and disable ICMP redirects (`99-side-router.conf`).
 
 ## 2. First-Time Setup
 
-Back up your existing `/etc/config/dhcp` (and any existing `/etc/nftables.d/` files) before making changes so you can revert manually if you decide not to cut over.
+The following commands implement the all-LAN DNS takeover example. Back up your existing `/etc/config/dhcp` (and any existing `/etc/nftables.d/` files) before making changes so you can revert manually if you decide not to cut over.
 
 1. **Install binary & HomeDir**:
    - Place the Mihomo binary (`vernesong/mihomo` Smart or official `MetaCubeX/mihomo`) at `/usr/bin/mihomo` (`chmod 0755`).
@@ -20,10 +20,10 @@ Back up your existing `/etc/config/dhcp` (and any existing `/etc/nftables.d/` fi
      ```
 2. **Install system files**:
    - Service script: copy `mihomo.init` to `/etc/init.d/mihomo` (`chmod 0755`).
-   - Firewall DNS hijack: copy `50-mihomo-dns.nft` to `/etc/nftables.d/50-mihomo-dns.nft` (bare `chain` block inside `table inet fw4`; ensure `/etc/config/firewall` allows `lan` input on ports `53` and `7874`), then verify with `fw4 check`.
+   - All-LAN DNS hijack: copy `50-mihomo-dns.nft` to `/etc/nftables.d/50-mihomo-dns.nft` (bare `chain` block inside `table inet fw4`; ensure `/etc/config/firewall` allows `lan` input on ports `53` and `7874`), then verify with `fw4 check`.
    - Side-router sysctl (if applicable): copy `99-side-router.conf` to `/etc/sysctl.d/99-side-router.conf` and run `sysctl -p /etc/sysctl.d/99-side-router.conf`.
-3. **Move `dnsmasq` to port `5300` (`.lan` coexistence)**:
-   - In `/etc/config/dhcp`, set `port '5300'` (and `dhcp.lan.ignore '1'` when another main router serves DHCP), keeping default `rebind_protection` / `localservice` protections when only loopback Mihomo queries `127.0.0.1:5300`.
+3. **Move `dnsmasq` to port `5300` for the all-LAN takeover example (`.lan` coexistence)**:
+   - For this topology, in `/etc/config/dhcp`, set `port '5300'` (and `dhcp.lan.ignore '1'` when another main router serves DHCP), keeping default `rebind_protection` / `localservice` protections when only loopback Mihomo queries `127.0.0.1:5300`.
    - Forward `+.lan` in your device spec:
      ```yaml
      dns:
@@ -41,7 +41,7 @@ Back up your existing `/etc/config/dhcp` (and any existing `/etc/nftables.d/` fi
    /etc/init.d/mihomo start
    fw4 reload
    ```
-   To abort a first-time install, stop/disable `/etc/init.d/mihomo`, remove `/etc/nftables.d/50-mihomo-dns.nft`, restore your backed-up `/etc/config/dhcp`, restart `dnsmasq`, and run `fw4 reload`.
+   To abort a first-time install, remove `/etc/nftables.d/50-mihomo-dns.nft` and reload `fw4` before stopping/disabling `/etc/init.d/mihomo`. Restore your backed-up `/etc/config/dhcp` and restart `dnsmasq`.
 
 ## 3. Routine Config Update & Rollback
 
@@ -58,15 +58,19 @@ chmod 0600 /etc/mihomo/config.yaml
 /etc/init.d/mihomo restart
 ```
 
-**Verify live operation** (run on the router; also query the router's LAN IP `:53` from a LAN client to verify the `br-lan` nftables hijack):
+**Verify live operation** (run on the router for this example):
 
 ```sh
 /etc/init.d/mihomo status
 nft list chain inet fw4 mihomo_dns_hijack
-ip link show utun
+ip addr show dev utun
+ip rule show
+ip route show table all
 nslookup www.google.com 127.0.0.1:7874
 curl -fsS -o /dev/null -w "proxy_http=%{http_code}\n" -x 127.0.0.1:7893 https://www.cloudflare.com/robots.txt
 ```
+
+From a LAN client intended to be transparently routed, query the router's LAN IP on port 53 and make an HTTPS request without an explicit proxy. Confirm the expected route, rule and egress in the Controller; verify UDP as well when required. A successful router-local explicit-proxy request alone does not exercise the LAN forwarding path.
 
 **Idempotent rollback** (safe to run more than once; restores only `config.yaml` and leaves `dnsmasq`/`fw4` untouched):
 

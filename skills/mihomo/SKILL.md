@@ -26,6 +26,7 @@ Resolve the paths below directly from this Skill's installed root directory (e.g
 - **Routine diagnostics & ops (`scripts/snapshot.py`)**: Use the default `python3 scripts/snapshot.py` (stdlib-only, zero mutations/healthchecks, fail-fast, no secret output) instead of chaining dozens of `curl` calls.
 - **Safe isolated egress & IP lookups (`scripts/probe.py`)**: Use `python3 scripts/probe.py egress` (verifies `Selector` type + `listener.port <-> group` binding, ignores `NO_PROXY`, checkpoints progress, and performs best-effort restore + verification) and `python3 scripts/probe.py query` (deduplicated public-IP lookups without truncating JSON).
 - **Relay chains, restricted networks & headless servers**: Load `references/proxy-chains.md` on demand when configuring `dialer-proxy` relay groups, blocked DoH/node fallbacks, bypass-TUN probing, or headless Linux servers.
+- **Native OpenWrt gateways**: Load `references/openwrt-gateway.md` when diagnosing transparent LAN routing, TUN/firewall integration, or DNS ownership and service recovery.
 
 ## Track A: Generic Mihomo Clients (Clash Verge Rev, Clash Party, FlClash, OpenClash)
 
