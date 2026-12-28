@@ -27,7 +27,9 @@ def local_controller(config: Path) -> tuple[str, str]:
         if not isinstance(obj, dict):
             raise ValueError
         bind = obj.get("external-controller")
-        secret = obj.get("secret") or ""
+        secret = obj.get("secret", "")
+        if secret is None:
+            secret = ""
         if not isinstance(bind, str) or not bind.strip() or not isinstance(secret, str):
             raise ValueError
         endpoint = urlsplit(normalize_controller(bind))
@@ -59,11 +61,28 @@ def local_controller(config: Path) -> tuple[str, str]:
     return f"http://{address}:{port}", secret
 
 
+def service_identity(username: str | None, recorder_config: Path) -> dict:
+    if username is None:
+        return {}
+    if os.name != "posix" or os.geteuid() != 0:
+        raise RegistrationError("--service-user requires an authorized root invocation on POSIX.")
+    import pwd
+
+    try:
+        user = pwd.getpwnam(username)
+    except KeyError:
+        raise RegistrationError("Recorder service account does not exist.") from None
+    if user.pw_uid == 0 or recorder_config.stat().st_uid != user.pw_uid:
+        raise RegistrationError("Recorder config must already belong to its non-root service account.")
+    return {"user": user.pw_uid, "group": user.pw_gid, "extra_groups": [], "umask": 0o077}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mihomo-config", required=True, type=Path, help="active, authorized local Native config")
     parser.add_argument("--recorder-bin", required=True, type=Path, help="verified Recorder binary")
     parser.add_argument("--recorder-config", required=True, type=Path, help="existing Recorder configuration")
+    parser.add_argument("--service-user", help="dedicated Recorder account (authorized root on POSIX only)")
     parser.add_argument("--id", required=True, help="stable Recorder backend ID")
     parser.add_argument("--connections", action="store_true", help="enable only for an authorized connection scope")
     args = parser.parse_args()
@@ -74,8 +93,9 @@ def main() -> int:
         if not recorder.is_file() or not recorder_config.is_file():
             raise RegistrationError("Recorder and its existing configuration are required.")
         native_config = args.mihomo_config.resolve(strict=True)
-        if native_config == recorder_config or recorder.samefile(recorder_config) or native_config.samefile(recorder_config):
+        if recorder.samefile(recorder_config) or native_config.samefile(recorder_config):
             raise RegistrationError("The Recorder and Mihomo configuration files must be separate.")
+        identity = service_identity(args.service_user, recorder_config)
         url, secret = local_controller(native_config)
         code, version, _ = controller_request(url, "GET", "/version", secret, timeout=5)
         if code != 200 or not isinstance(version, dict) or not isinstance(version.get("version"), str):
@@ -94,7 +114,7 @@ def main() -> int:
             command.append("--connections")
         result = subprocess.run(
             command, env=child_env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, timeout=15, check=False,
+            stderr=subprocess.DEVNULL, timeout=15, check=False, **identity,
         )
         if result.returncode:
             raise RegistrationError("Recorder did not accept the binding. Check the ID, existing binding, and authorization.")
