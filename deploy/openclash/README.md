@@ -1,5 +1,7 @@
 # OpenClash Gateway Deployment
 
+Optional [Running History](../running-history.md) uses its own Recorder service. Enable or update it independently; no Mihomo, OpenClash, or firewall changes are needed.
+
 Gateways keep OpenClash to manage Dnsmasq integration, OpenWrt firewall rules, and LAN MAC/IP bypass while sharing the same `base.yaml` business policy.
 
 ## Requirements

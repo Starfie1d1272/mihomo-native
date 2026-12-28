@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import redirect_stderr, redirect_stdout
+import io
 import importlib.util
 import json
 import os
+import sys
 import tempfile
 import threading
 import unittest
@@ -47,6 +50,91 @@ class _MockServer:
 
 
 class SkillScriptsTests(unittest.TestCase):
+    def test_native_history_binding_verifies_controller_and_scopes_secret(self):
+        secret = "native-test-only # quoted-token"
+        requests = []
+
+        class Controller(BaseHTTPRequestHandler):
+            def log_message(self, *_args):
+                pass
+
+            def do_GET(self):
+                requests.append((self.path, self.headers.get("Authorization")))
+                self.send_response(200 if self.headers.get("Authorization") == f"Bearer {secret}" else 401)
+                self.end_headers()
+                self.wfile.write(b'{"version":"fixture"}')
+
+        with mock.patch.dict(sys.modules, {"_common": common}):
+            history = _load_module("mihomo_history_binding", "skills/mihomo/scripts/register_history.py")
+        with tempfile.TemporaryDirectory() as tmp, _MockServer(Controller) as controller:
+            directory = Path(tmp)
+            native = directory / "native.yaml"
+            recorder = directory / "recorder"
+            recorder.touch()
+            recorder_config = directory / "recorder.json"
+            recorder_config.write_text("{}")
+            args = [
+                "register_history", "--mihomo-config", str(native), "--recorder-bin", str(recorder),
+                "--recorder-config", str(recorder_config), "--id", "local-1", "--connections",
+            ]
+            native.write_text(f"external-controller: 0.0.0.0:{controller.port}\nsecret: '{secret}'\n")
+            original_config = native.read_bytes()
+            with (
+                mock.patch.object(sys, "argv", args),
+                mock.patch.dict(os.environ, {"UNRELATED_SECRET": "not-for-recorder"}),
+                mock.patch.object(history.subprocess, "run") as child,
+                redirect_stdout(io.StringIO()) as stdout,
+                redirect_stderr(io.StringIO()) as stderr,
+            ):
+                child.return_value.returncode = 0
+                self.assertEqual(history.main(), 0)
+                child.assert_called_once()
+                command = child.call_args.args[0]
+                env = child.call_args.kwargs["env"]
+                self.assertEqual(requests, [("/version", f"Bearer {secret}")])
+                self.assertEqual(command[1], "add")
+                self.assertIn(controller.url, command)
+                self.assertIn("--connections", command)
+                self.assertIn("--secret-env", command)
+                self.assertNotIn(secret, repr(command))
+                self.assertEqual(env["MIHOMO_CONTROLLER_SECRET"], secret)
+                self.assertNotIn("UNRELATED_SECRET", env)
+                self.assertNotIn(secret, stdout.getvalue() + stderr.getvalue())
+                self.assertEqual(native.read_bytes(), original_config)
+                self.assertEqual(recorder_config.read_text(), "{}")
+
+                child.reset_mock()
+                native.write_text(f"external-controller: 127.0.0.1:{controller.port}\nsecret: wrong\n")
+                self.assertEqual(history.main(), 1)
+                child.assert_not_called()
+                self.assertEqual(len(requests), 2)
+
+                native.write_text(f"external-controller: 192.0.2.1:{controller.port}\nsecret: '{secret}'\n")
+                self.assertEqual(history.main(), 1)
+                child.assert_not_called()
+                self.assertEqual(len(requests), 2)
+                self.assertNotIn(secret, stdout.getvalue() + stderr.getvalue())
+
+    @unittest.skipUnless(os.name == "posix", "POSIX ownership boundary")
+    def test_history_binding_root_cannot_replace_nonroot_config_without_owner(self):
+        from types import SimpleNamespace
+        with mock.patch.dict(sys.modules, {"_common": common}):
+            history = _load_module("mihomo_history_owner", "skills/mihomo/scripts/register_history.py")
+        import pwd
+
+        config = mock.Mock()
+        config.stat.return_value.st_uid = 1234
+        with mock.patch.object(history.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(history.RegistrationError, "--service-user"):
+                history.service_identity(None, config)
+            with mock.patch.object(pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=1234, pw_gid=5678)):
+                self.assertEqual(history.service_identity("recorder", config), {
+                    "user": 1234, "group": 5678, "extra_groups": [], "umask": 0o077,
+                })
+                config.stat.return_value.st_uid = 4321
+                with self.assertRaises(history.RegistrationError):
+                    history.service_identity("recorder", config)
+
     def test_parse_pyyaml_zero_indent_listeners_and_snapshot_redacts_secret(self):
         secret = "super-secret-controller-token"
         request_count = 0

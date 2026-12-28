@@ -1,5 +1,7 @@
 # OpenWrt Native Gateway Deployment (`kind: gateway-native`)
 
+Optional [Running History](../running-history.md) uses its own Recorder service. Enable or update it independently; no Mihomo, OpenClash, or firewall changes are needed.
+
 Run Mihomo directly on OpenWrt 24.10+ (`fw4` / nftables + `procd`) without OpenClash.
 
 ## 1. Topology Assumptions & Security Baseline

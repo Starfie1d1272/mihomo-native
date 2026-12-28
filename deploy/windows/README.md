@@ -1,5 +1,7 @@
 # Windows Deployment (Native Mihomo + WinSW)
 
+Optional [Running History](../running-history.md) uses its own Recorder service. Enable or update it independently; no Mihomo, OpenClash, or firewall changes are needed.
+
 ## Requirements
 
 - **Standard core (`core: standard`)**: Official [Mihomo](https://github.com/MetaCubeX/mihomo/releases) Windows binary (`>= v1.19.33`, matching x64 or ARM64).

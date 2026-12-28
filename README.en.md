@@ -51,6 +51,8 @@ Deploy or migrate this machine to Mihomo Native using AGENTS.md from https://git
 - **Agent on demand**: Call on your agent only when you want to inspect egress, switch nodes, diagnose DNS/rule mismatches, or adjust routing.
 - **Offline recovery**: Use the local control helper created during deployment to check status, start/stop, restart, or roll back even if the proxy is down and your agent is offline.
 
+- **[Running History](deploy/running-history.md)** (optional): record proxy-group changes, existing health samples, and observation gaps with the browser closed. Authorized agents can query the recorder directly; it does not require the panel, change the core, or change routing.
+
 ## Preview (Zashboard)
 
 | Proxy Groups & Fixed AI Egress | Overview & Latency Monitor |
