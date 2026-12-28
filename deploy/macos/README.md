@@ -1,5 +1,7 @@
 # macOS Deployment (Native Mihomo + launchd)
 
+Optional [Running History](../running-history.md) uses its own Recorder service. Enable or update it independently; no Mihomo, OpenClash, or firewall changes are needed.
+
 ## Requirements
 
 - **Standard core (`core: standard`)**: Official [Mihomo](https://github.com/MetaCubeX/mihomo/releases) binary (`>= v1.19.33`) at `/usr/local/bin/mihomo` (matching `ProgramArguments` in `deploy/macos/com.mihomo.daemon.plist`). On Apple Silicon, if installed via Homebrew (`/opt/homebrew/bin/mihomo`), either symlink it to `/usr/local/bin/mihomo` or update `ProgramArguments` in the plist to match.

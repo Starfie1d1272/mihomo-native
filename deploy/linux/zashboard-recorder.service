@@ -1,0 +1,23 @@
+[Unit]
+Description=Zashboard Running History Recorder
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=zashboard-recorder
+Group=zashboard-recorder
+StateDirectory=zashboard-recorder
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/zashboard-recorder
+ExecStart=/usr/local/bin/zashboard-recorder serve --config /var/lib/zashboard-recorder/config.json
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

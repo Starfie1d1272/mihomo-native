@@ -1,0 +1,19 @@
+<service>
+  <id>ZashboardRecorder</id>
+  <name>Zashboard Running History Recorder</name>
+  <description>Optional companion for Mihomo Controller history; does not manage the proxy</description>
+  <executable>%BASE%\zashboard-recorder.exe</executable>
+  <arguments>serve --config "%BASE%\data\config.json"</arguments>
+  <workingdirectory>%BASE%\data</workingdirectory>
+  <startmode>Automatic</startmode>
+  <serviceaccount>
+    <domain>NT AUTHORITY</domain>
+    <user>LocalService</user>
+  </serviceaccount>
+  <logpath>%BASE%\data</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>1024</sizeThreshold>
+    <keepFiles>2</keepFiles>
+  </log>
+  <onfailure action="restart" delay="5 sec"/>
+</service>

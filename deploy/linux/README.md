@@ -1,5 +1,7 @@
 # Linux Deployment (Native Mihomo + systemd)
 
+Optional [Running History](../running-history.md) uses its own Recorder service. Enable or update it independently; no Mihomo, OpenClash, or firewall changes are needed.
+
 ## Requirements
 
 - **Standard core (`core: standard`)**: Official [Mihomo](https://github.com/MetaCubeX/mihomo/releases) binary (`>= v1.19.33`). Distro packages (e.g., Arch/CachyOS) typically install to `/usr/bin/mihomo` with a unit at `/usr/lib/systemd/system/mihomo.service`; manual installs often use `/usr/local/bin/mihomo`.
