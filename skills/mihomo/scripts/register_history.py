@@ -63,6 +63,8 @@ def local_controller(config: Path) -> tuple[str, str]:
 
 def service_identity(username: str | None, recorder_config: Path) -> dict:
     if username is None:
+        if os.name == "posix" and os.geteuid() == 0 and recorder_config.stat().st_uid != 0:
+            raise RegistrationError("Recorder config belongs to a non-root account; specify its existing owner with --service-user.")
         return {}
     if os.name != "posix" or os.geteuid() != 0:
         raise RegistrationError("--service-user requires an authorized root invocation on POSIX.")

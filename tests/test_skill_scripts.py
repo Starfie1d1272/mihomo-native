@@ -115,6 +115,26 @@ class SkillScriptsTests(unittest.TestCase):
                 self.assertEqual(len(requests), 2)
                 self.assertNotIn(secret, stdout.getvalue() + stderr.getvalue())
 
+    @unittest.skipUnless(os.name == "posix", "POSIX ownership boundary")
+    def test_history_binding_root_cannot_replace_nonroot_config_without_owner(self):
+        from types import SimpleNamespace
+        with mock.patch.dict(sys.modules, {"_common": common}):
+            history = _load_module("mihomo_history_owner", "skills/mihomo/scripts/register_history.py")
+        import pwd
+
+        config = mock.Mock()
+        config.stat.return_value.st_uid = 1234
+        with mock.patch.object(history.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(history.RegistrationError, "--service-user"):
+                history.service_identity(None, config)
+            with mock.patch.object(pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=1234, pw_gid=5678)):
+                self.assertEqual(history.service_identity("recorder", config), {
+                    "user": 1234, "group": 5678, "extra_groups": [], "umask": 0o077,
+                })
+                config.stat.return_value.st_uid = 4321
+                with self.assertRaises(history.RegistrationError):
+                    history.service_identity("recorder", config)
+
     def test_parse_pyyaml_zero_indent_listeners_and_snapshot_redacts_secret(self):
         secret = "super-secret-controller-token"
         request_count = 0

@@ -5,7 +5,8 @@
   <executable>%BASE%\zashboard-recorder.exe</executable>
   <arguments>serve --config "%BASE%\data\config.json"</arguments>
   <workingdirectory>%BASE%\data</workingdirectory>
-  <startmode>Automatic</startmode>
+  <!-- Enable Automatic only after the installed account has been verified. -->
+  <startmode>Manual</startmode>
   <serviceaccount>
     <domain>NT AUTHORITY</domain>
     <user>LocalService</user>
