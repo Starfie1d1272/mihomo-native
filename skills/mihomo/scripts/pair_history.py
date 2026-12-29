@@ -209,6 +209,12 @@ def main() -> int:
                 check=False, **identity,
             )
             managed = bool(re.search(r"(?m)^\s+-managed-link(?:\s|$)", help_result.stderr + help_result.stdout))
+        # An older or remote Recorder has no machine-verifiable auto-pairing
+        # path. Do not open a manual-confirmation screen or issue an unused
+        # grant as the normal managed deployment result.
+        if not managed and not args.link_only:
+            print(json.dumps({"backendId": args.id, "state": "unverified", "reason": "managed_pairing_unavailable"}))
+            return 2
         request_id = None
         if already_allowed and not args.reconnect and not managed:
             link = dashboard
@@ -234,9 +240,8 @@ def main() -> int:
         if opener is not None:
             try:
                 opener(link)
-                if not managed or not request_id:
-                    print(json.dumps({"backendId": args.id, "state": "unverified", "reason": "managed_pairing_unavailable"}))
-                    return 2
+                if not request_id:
+                    raise RegistrationError("Managed authorization did not contain a request ID.")
                 result = invoke(["pair-status", "--request-id", request_id, "--wait", "30"])
                 status = json.loads(result.stdout)
                 if status.get("requestId") != request_id or status.get("backendId") != args.id or status.get("state") not in ("issued", "exchanged", "bound", "expired", "unknown"):

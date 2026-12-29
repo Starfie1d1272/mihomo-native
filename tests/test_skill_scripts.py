@@ -143,9 +143,17 @@ class SkillScriptsTests(unittest.TestCase):
                 commands.clear()
                 opener.reset_mock()
                 self.assertEqual(pair.main(), 2)
-                opener.assert_called_once_with(ordinary_link)
-                self.assertEqual([c[1] for c in commands], ["query", "pair", "pair"])
+                opener.assert_not_called()
+                self.assertEqual([c[1] for c in commands], ["query", "pair"])
                 self.assertNotIn(grant["code"], stderr.getvalue())
+                # The explicit private link-only interface still supports ordinary
+                # authorization; no manual screen is opened unexpectedly.
+                args.append("--link-only")
+                commands.clear()
+                self.assertEqual(pair.main(), 0)
+                self.assertTrue(stdout.getvalue().endswith(ordinary_link + "\n"))
+                self.assertEqual([c[1] for c in commands], ["query", "pair", "pair"])
+                args.pop()
                 support_managed = True
 
                 backend["origins"] = [controller.url]
