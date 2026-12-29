@@ -97,7 +97,11 @@ def recorder_endpoint(config: dict) -> str:
     return "http://" + config["listen"]
 
 
-def verified_link(raw: str, dashboard: str, backend_id: str, config: dict) -> str:
+def loopback_endpoint(value: str) -> bool:
+    return urlsplit(value).hostname in ("127.0.0.1", "::1", "localhost")
+
+
+def verified_link(raw: str, dashboard: str, backend_id: str, config: dict, managed_controller: str | None = None) -> str:
     """Reject unexpected child output before handing it to a browser."""
     link = raw.strip()
     try:
@@ -111,6 +115,7 @@ def verified_link(raw: str, dashboard: str, backend_id: str, config: dict) -> st
         expected = config.get("publicBase") or recorder_endpoint(config)
         if (
             data.get("v") != 1 or data.get("backendId") != backend_id or data.get("baseUrl") != expected
+            or data.get("managedController") != managed_controller
             or not re.fullmatch(r"[A-Za-z0-9_-]{43}", data.get("code", ""))
         ):
             raise ValueError
@@ -190,6 +195,7 @@ def main() -> int:
             raise RegistrationError("No verified browser session; use --link-only in a private authorized caller.")
 
         already_allowed = origin in (backend.get("origins") or [])
+        managed = False
         if already_allowed and not args.reconnect:
             link = dashboard
             print("This origin is already authorized. Use --reconnect for an unpaired browser profile.", file=sys.stderr)
@@ -203,14 +209,36 @@ def main() -> int:
                 expires = datetime.fromisoformat(expiry.replace("Z", "+00:00"))
                 if expires > datetime.now(timezone.utc):
                     raise RegistrationError("A one-time link is already pending. Use it or wait for expiry before reconnecting.")
+            # The existing trusted owner CLI can issue a managed grant only for
+            # the verified local Dashboard/Recorder/Controller route. Old Recorder
+            # versions retain the private ordinary flow; the authorized Agent
+            # completes the browser interaction rather than asking the user again.
+            selected_controller = args.controller_alias or controller
+            endpoints = [origin, recorder_endpoint(config), config.get("publicBase") or recorder_endpoint(config), controller, selected_controller]
+            if all(loopback_endpoint(endpoint) for endpoint in endpoints):
+                help_result = subprocess.run(
+                    [str(recorder), "pair", "--help"], env=child_env, stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=15,
+                    check=False, **identity,
+                )
+                managed = bool(re.search(r"(?m)^\s+-managed-link(?:\s|$)", help_result.stderr + help_result.stdout))
+            command = ["pair", "--origin", origin, "--dashboard", dashboard,
+                       "--managed-link" if managed else "--link"]
+            if managed and args.controller_alias:
+                command += ["--controller-alias", args.controller_alias]
             link = verified_link(
-                child(["pair", "--origin", origin, "--dashboard", dashboard, "--link"]),
-                dashboard, args.id, config,
+                child(command), dashboard, args.id, config,
+                selected_controller if managed else None,
             )
         if opener is not None:
             try:
                 opener(link)
-                print("Dashboard opened. Select the matching backend and connect Recorder if prompted.", file=sys.stderr)
+                print(
+                    "Dashboard opened. Verify the automatic Recorder connection and history after reload."
+                    if managed else
+                    "Dashboard opened. The authorized operator must verify the existing connection or complete pairing.",
+                    file=sys.stderr,
+                )
                 return 0
             except (OSError, RegistrationError, subprocess.SubprocessError):
                 if not private_output:

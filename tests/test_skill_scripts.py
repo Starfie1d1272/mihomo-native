@@ -84,7 +84,7 @@ class SkillScriptsTests(unittest.TestCase):
             spec = {"listen": recorder.url.removeprefix("http://"), "backends": [backend]}
             config.write_text(json.dumps(spec))
             dashboard = controller.url + "/ui/"
-            grant = {"v": 1, "backendId": "local-1", "baseUrl": recorder.url, "code": "A" * 43}
+            grant = {"v": 1, "backendId": "local-1", "baseUrl": recorder.url, "code": "A" * 43, "managedController": controller.url}
             link = dashboard + "#recorderPair=" + base64.urlsafe_b64encode(json.dumps(grant).encode()).decode().rstrip("=")
             args = [
                 "pair_history", "--mihomo-config", str(native), "--recorder-bin", str(binary),
@@ -101,7 +101,9 @@ class SkillScriptsTests(unittest.TestCase):
                 if command[1] == "query":
                     return mock.Mock(returncode=0, stdout=json.dumps({"events": [], "coverage": {"storageError": False}}))
                 self.assertEqual(command[1], "pair")
-                self.assertIn("--link", command)
+                if "--help" in command:
+                    return mock.Mock(returncode=1, stdout="", stderr="  -managed-link\n")
+                self.assertIn("--managed-link", command)
                 self.assertEqual(command[command.index("--origin") + 1], controller.url)
                 return mock.Mock(returncode=0, stdout=link + "\n")
 
@@ -116,7 +118,7 @@ class SkillScriptsTests(unittest.TestCase):
                 before = config.read_bytes()
                 self.assertEqual(pair.main(), 0)
                 opener.assert_called_once_with(link)
-                self.assertEqual([c[1] for c in commands], ["query", "pair"])
+                self.assertEqual([c[1] for c in commands], ["query", "pair", "pair"])
                 self.assertIn("first sample", stderr.getvalue())
                 self.assertEqual(stdout.getvalue(), "")
                 self.assertNotIn(grant["code"], stderr.getvalue())
@@ -144,7 +146,7 @@ class SkillScriptsTests(unittest.TestCase):
                 commands.clear()
                 self.assertEqual(pair.main(), 0)
                 opener.assert_called_once_with(link)
-                self.assertEqual([c[1] for c in commands], ["query", "pair"])
+                self.assertEqual([c[1] for c in commands], ["query", "pair", "pair"])
                 pending.unlink()
 
                 args.pop()
@@ -158,7 +160,7 @@ class SkillScriptsTests(unittest.TestCase):
                     commands.clear()
                     self.assertEqual(pair.main(), 0)
                     self.assertTrue(stdout.getvalue().endswith(link + "\n"))
-                    self.assertEqual([c[1] for c in commands], ["query", "pair"])
+                    self.assertEqual([c[1] for c in commands], ["query", "pair", "pair"])
                     args.pop()
 
                 args.extend(["--controller-alias", "https://unverified.example"])
