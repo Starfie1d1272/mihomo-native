@@ -97,7 +97,11 @@ def recorder_endpoint(config: dict) -> str:
     return "http://" + config["listen"]
 
 
-def verified_link(raw: str, dashboard: str, backend_id: str, config: dict) -> str:
+def loopback_endpoint(value: str) -> bool:
+    return urlsplit(value).hostname in ("127.0.0.1", "::1", "localhost")
+
+
+def verified_link(raw: str, dashboard: str, backend_id: str, config: dict, managed_controller: str | None = None) -> tuple[str, str | None]:
     """Reject unexpected child output before handing it to a browser."""
     link = raw.strip()
     try:
@@ -111,12 +115,14 @@ def verified_link(raw: str, dashboard: str, backend_id: str, config: dict) -> st
         expected = config.get("publicBase") or recorder_endpoint(config)
         if (
             data.get("v") != 1 or data.get("backendId") != backend_id or data.get("baseUrl") != expected
+            or data.get("managedController") != managed_controller
+            or (managed_controller is not None and not re.fullmatch(r"[A-Za-z0-9_-]{43}", data.get("requestId", "")))
             or not re.fullmatch(r"[A-Za-z0-9_-]{43}", data.get("code", ""))
         ):
             raise ValueError
     except (ValueError, TypeError, KeyError, AttributeError):
         raise RegistrationError("Recorder did not return the expected one-time Dashboard link.") from None
-    return link
+    return link, data.get("requestId") if managed_controller else None
 
 
 def main() -> int:
@@ -166,12 +172,14 @@ def main() -> int:
 
         keys = {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR"}
         child_env = {k: v for k, v in os.environ.items() if k.upper() in keys}
-        def child(command):
-            result = subprocess.run(
+        def invoke(command):
+            return subprocess.run(
                 [str(recorder), *command, "--config", str(config_path), "--id", args.id],
                 env=child_env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL, text=True, timeout=15, check=False, **identity,
+                stderr=subprocess.DEVNULL, text=True, timeout=45 if command[0] == "pair-status" else 15, check=False, **identity,
             )
+        def child(command):
+            result = invoke(command)
             if result.returncode:
                 raise RegistrationError("Recorder is not ready; check its existing service before pairing.")
             return result.stdout
@@ -185,36 +193,64 @@ def main() -> int:
             print("Recorder is ready; waiting for its first sample.", file=sys.stderr)
 
         opener = None if args.link_only else browser_opener()
-        private_output = args.link_only or sys.stdout.isatty()
-        if opener is None and not private_output:
-            raise RegistrationError("No verified browser session; use --link-only in a private authorized caller.")
-
         already_allowed = origin in (backend.get("origins") or [])
-        if already_allowed and not args.reconnect:
+        # Managed local installation proves this browser profile even when the
+        # Recorder origin was already allowed. A healthy binding is not replaced.
+        selected_controller = args.controller_alias or controller
+        endpoints = [origin, recorder_endpoint(config), config.get("publicBase") or recorder_endpoint(config), controller, selected_controller]
+        managed = False
+        if all(loopback_endpoint(endpoint) for endpoint in endpoints):
+            help_result = subprocess.run(
+                [str(recorder), "pair", "--help"], env=child_env, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=15,
+                check=False, **identity,
+            )
+            managed = bool(re.search(r"(?m)^\s+-managed-link(?:\s|$)", help_result.stderr + help_result.stdout))
+        # An older or remote Recorder has no machine-verifiable auto-pairing
+        # path. Do not open a manual-confirmation screen or issue an unused
+        # grant as the normal managed deployment result.
+        if not managed and not args.link_only:
+            print(json.dumps({"backendId": args.id, "state": "unverified", "reason": "managed_pairing_unavailable"}))
+            return 2
+        if opener is None and not args.link_only:
+            print(json.dumps({"backendId": args.id, "state": "unverified", "reason": "no_verified_browser_session"}))
+            return 2
+        request_id = None
+        if already_allowed and not args.reconnect and not managed:
             link = dashboard
-            print("This origin is already authorized. Use --reconnect for an unpaired browser profile.", file=sys.stderr)
         else:
             grant = config_path.parent / (".pair-" + args.id)
             if grant.exists():
-                raw_expiry = json.loads(grant.read_text(encoding="utf-8"))["Expires"]
+                existing_grant = json.loads(grant.read_text(encoding="utf-8"))
+                raw_expiry = existing_grant["Expires"]
                 # Go's RFC3339Nano can carry nine fractional digits; Python 3.10
                 # accepts at most microsecond precision.
                 expiry = re.sub(r"(\.\d{6})\d+(?=Z|[+-]\d{2}:\d{2}$)", r"\1", raw_expiry)
                 expires = datetime.fromisoformat(expiry.replace("Z", "+00:00"))
-                if expires > datetime.now(timezone.utc):
-                    raise RegistrationError("A one-time link is already pending. Use it or wait for expiry before reconnecting.")
-            link = verified_link(
-                child(["pair", "--origin", origin, "--dashboard", dashboard, "--link"]),
-                dashboard, args.id, config,
+                if expires > datetime.now(timezone.utc) and existing_grant.get("State") != "bound":
+                    raise RegistrationError("A one-time authorization is already pending; check its private status or wait for expiry.")
+            command = ["pair", "--origin", origin, "--dashboard", dashboard,
+                       "--managed-link" if managed else "--link"]
+            if managed and args.controller_alias:
+                command += ["--controller-alias", args.controller_alias]
+            link, request_id = verified_link(
+                child(command), dashboard, args.id, config,
+                selected_controller if managed else None,
             )
         if opener is not None:
             try:
                 opener(link)
-                print("Dashboard opened. Select the matching backend and connect Recorder if prompted.", file=sys.stderr)
-                return 0
+                if not request_id:
+                    raise RegistrationError("Managed authorization did not contain a request ID.")
+                result = invoke(["pair-status", "--request-id", request_id, "--wait", "30"])
+                status = json.loads(result.stdout)
+                if status.get("requestId") != request_id or status.get("backendId") != args.id or status.get("state") not in ("issued", "exchanged", "bound", "expired", "unknown", "unavailable"):
+                    raise RegistrationError("Recorder did not return valid managed pairing status.")
+                print(json.dumps(status))
+                return 0 if result.returncode == 0 and status["state"] == "bound" else 2
             except (OSError, RegistrationError, subprocess.SubprocessError):
-                if not private_output:
-                    raise RegistrationError("Dashboard could not open. Use an authorized private link after the pending grant expires.") from None
+                print(json.dumps({"backendId": args.id, "requestId": request_id, "state": "unverified", "reason": "browser_or_status_unavailable"}))
+                return 2
         print(link)
         return 0
     except RegistrationError as exc:
