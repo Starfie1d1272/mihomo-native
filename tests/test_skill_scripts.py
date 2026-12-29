@@ -84,7 +84,7 @@ class SkillScriptsTests(unittest.TestCase):
             spec = {"listen": recorder.url.removeprefix("http://"), "backends": [backend]}
             config.write_text(json.dumps(spec))
             dashboard = controller.url + "/ui/"
-            grant = {"v": 1, "backendId": "local-1", "baseUrl": recorder.url, "code": "A" * 43, "managedController": controller.url}
+            grant = {"v": 1, "backendId": "local-1", "baseUrl": recorder.url, "code": "A" * 43, "managedController": controller.url, "requestId": "B" * 43}
             link = dashboard + "#recorderPair=" + base64.urlsafe_b64encode(json.dumps(grant).encode()).decode().rstrip("=")
             args = [
                 "pair_history", "--mihomo-config", str(native), "--recorder-bin", str(binary),
@@ -93,7 +93,8 @@ class SkillScriptsTests(unittest.TestCase):
             opener = mock.Mock()
             commands = []
             support_managed = True
-            ordinary_grant = {k: v for k, v in grant.items() if k != "managedController"}
+            status_state = "bound"
+            ordinary_grant = {k: v for k, v in grant.items() if k not in ("managedController", "requestId")}
             ordinary_link = dashboard + "#recorderPair=" + base64.urlsafe_b64encode(json.dumps(ordinary_grant).encode()).decode().rstrip("=")
 
             def fake_child(command, **kwargs):
@@ -103,6 +104,10 @@ class SkillScriptsTests(unittest.TestCase):
                 self.assertNotIn("UNRELATED_SECRET", kwargs["env"])
                 if command[1] == "query":
                     return mock.Mock(returncode=0, stdout=json.dumps({"events": [], "coverage": {"storageError": False}}))
+                if command[1] == "pair-status":
+                    self.assertEqual(command[command.index("--request-id") + 1], grant["requestId"])
+                    return mock.Mock(returncode=0 if status_state == "bound" else 1,
+                                     stdout=json.dumps({"requestId": grant["requestId"], "backendId": "local-1", "state": status_state}))
                 self.assertEqual(command[1], "pair")
                 if "--help" in command:
                     return mock.Mock(returncode=1, stdout="", stderr="  -managed-link\n" if support_managed else "  -link\n")
@@ -121,16 +126,23 @@ class SkillScriptsTests(unittest.TestCase):
                 before = config.read_bytes()
                 self.assertEqual(pair.main(), 0)
                 opener.assert_called_once_with(link)
-                self.assertEqual([c[1] for c in commands], ["query", "pair", "pair"])
+                self.assertEqual([c[1] for c in commands], ["query", "pair", "pair", "pair-status"])
                 self.assertIn("first sample", stderr.getvalue())
-                self.assertEqual(stdout.getvalue(), "")
+                self.assertEqual(json.loads(stdout.getvalue())["state"], "bound")
                 self.assertNotIn(grant["code"], stderr.getvalue())
                 self.assertEqual(config.read_bytes(), before)
+
+                status_state = "exchanged"
+                commands.clear()
+                opener.reset_mock()
+                self.assertEqual(pair.main(), 2)
+                self.assertIn('"state": "exchanged"', stdout.getvalue())
+                status_state = "bound"
 
                 support_managed = False
                 commands.clear()
                 opener.reset_mock()
-                self.assertEqual(pair.main(), 0)
+                self.assertEqual(pair.main(), 2)
                 opener.assert_called_once_with(ordinary_link)
                 self.assertEqual([c[1] for c in commands], ["query", "pair", "pair"])
                 self.assertNotIn(grant["code"], stderr.getvalue())
@@ -141,8 +153,8 @@ class SkillScriptsTests(unittest.TestCase):
                 commands.clear()
                 opener.reset_mock()
                 self.assertEqual(pair.main(), 0)
-                opener.assert_called_once_with(dashboard)
-                self.assertEqual([c[1] for c in commands], ["query"])
+                opener.assert_called_once_with(link)
+                self.assertEqual([c[1] for c in commands], ["query", "pair", "pair", "pair-status"])
 
                 args.append("--reconnect")
                 pending = d / ".pair-local-1"
@@ -152,13 +164,13 @@ class SkillScriptsTests(unittest.TestCase):
                 opener.reset_mock()
                 self.assertEqual(pair.main(), 1)
                 opener.assert_not_called()
-                self.assertEqual([c[1] for c in commands], ["query"])
+                self.assertEqual([c[1] for c in commands], ["query", "pair"])
                 past = (datetime.now(timezone.utc) - timedelta(minutes=4)).replace(microsecond=123456)
                 pending.write_text(json.dumps({"Expires": past.isoformat().replace(".123456+00:00", ".123456789Z")}))
                 commands.clear()
                 self.assertEqual(pair.main(), 0)
                 opener.assert_called_once_with(link)
-                self.assertEqual([c[1] for c in commands], ["query", "pair", "pair"])
+                self.assertEqual([c[1] for c in commands], ["query", "pair", "pair", "pair-status"])
                 pending.unlink()
 
                 args.pop()
