@@ -52,6 +52,8 @@ Locate the user's local checkout by its Git remote rather than directory name al
 
 ## Running History
 
+When the user chooses Zashboard during an authorized Native installation, complete the deployment and verified Recorder query, then run the existing local [pairing helper](../../deploy/running-history.md#enable-on-a-managed-device) to open the Dashboard in the original user session. The user confirms the connection once. Preserve existing bindings; use explicit reconnect only for an unpaired browser profile. Agent-only use never opens a browser.
+
 For “what happened at that time?” on an already-authorized Controller, first look for its [Zashboard Recorder binding](../../deploy/running-history.md) and stable backend ID. Inspect history on the authorized recorder host, even if the web UI is closed. The Recorder binary provides its own read-only query; do not require screenshots or ask the user to export a file:
 
 ```sh
