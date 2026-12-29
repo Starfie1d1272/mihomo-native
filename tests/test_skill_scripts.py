@@ -92,6 +92,9 @@ class SkillScriptsTests(unittest.TestCase):
             ]
             opener = mock.Mock()
             commands = []
+            support_managed = True
+            ordinary_grant = {k: v for k, v in grant.items() if k != "managedController"}
+            ordinary_link = dashboard + "#recorderPair=" + base64.urlsafe_b64encode(json.dumps(ordinary_grant).encode()).decode().rstrip("=")
 
             def fake_child(command, **kwargs):
                 commands.append(command)
@@ -102,10 +105,10 @@ class SkillScriptsTests(unittest.TestCase):
                     return mock.Mock(returncode=0, stdout=json.dumps({"events": [], "coverage": {"storageError": False}}))
                 self.assertEqual(command[1], "pair")
                 if "--help" in command:
-                    return mock.Mock(returncode=1, stdout="", stderr="  -managed-link\n")
-                self.assertIn("--managed-link", command)
+                    return mock.Mock(returncode=1, stdout="", stderr="  -managed-link\n" if support_managed else "  -link\n")
+                self.assertIn("--managed-link" if support_managed else "--link", command)
                 self.assertEqual(command[command.index("--origin") + 1], controller.url)
-                return mock.Mock(returncode=0, stdout=link + "\n")
+                return mock.Mock(returncode=0, stdout=(link if support_managed else ordinary_link) + "\n")
 
             with (
                 mock.patch.object(sys, "argv", args),
@@ -123,6 +126,15 @@ class SkillScriptsTests(unittest.TestCase):
                 self.assertEqual(stdout.getvalue(), "")
                 self.assertNotIn(grant["code"], stderr.getvalue())
                 self.assertEqual(config.read_bytes(), before)
+
+                support_managed = False
+                commands.clear()
+                opener.reset_mock()
+                self.assertEqual(pair.main(), 0)
+                opener.assert_called_once_with(ordinary_link)
+                self.assertEqual([c[1] for c in commands], ["query", "pair", "pair"])
+                self.assertNotIn(grant["code"], stderr.getvalue())
+                support_managed = True
 
                 backend["origins"] = [controller.url]
                 config.write_text(json.dumps(spec))
