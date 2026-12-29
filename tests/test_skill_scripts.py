@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import importlib.util
@@ -50,6 +51,122 @@ class _MockServer:
 
 
 class SkillScriptsTests(unittest.TestCase):
+    def test_native_dashboard_pairing_checks_live_authority_and_opens_once(self):
+        from datetime import datetime, timedelta, timezone
+
+        class Endpoint(BaseHTTPRequestHandler):
+            def log_message(self, *_args):
+                pass
+
+            def do_GET(self):
+                if self.path == "/version" and self.headers.get("Authorization") == "Bearer controller-secret":
+                    data = {"version": "fixture"}
+                elif self.path == "/v1/backends/local-1/capabilities" and self.headers.get("Authorization") == "Bearer recorder-read-fixture":
+                    data = {"backendId": "local-1", "controllerUrl": self.server.controller_url, "controllerAliases": []}
+                else:
+                    self.send_error(401)
+                    return
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps(data).encode())
+
+        with mock.patch.dict(sys.modules, {"_common": common}):
+            registration = _load_module("mihomo_register", "skills/mihomo/scripts/register_history.py")
+            with mock.patch.dict(sys.modules, {"register_history": registration}):
+                pair = _load_module("mihomo_pair", "skills/mihomo/scripts/pair_history.py")
+        with tempfile.TemporaryDirectory() as tmp, _MockServer(Endpoint) as controller, _MockServer(Endpoint) as recorder:
+            d = Path(tmp)
+            recorder.server.controller_url = controller.url
+            native, config, binary = d / "native.yaml", d / "recorder.json", d / "recorder"
+            native.write_text(f"external-controller: {controller.url.removeprefix('http://')}\nsecret: controller-secret\n")
+            binary.touch()
+            backend = {"id": "local-1", "url": controller.url, "readToken": "recorder-read-fixture", "origins": []}
+            spec = {"listen": recorder.url.removeprefix("http://"), "backends": [backend]}
+            config.write_text(json.dumps(spec))
+            dashboard = controller.url + "/ui/"
+            grant = {"v": 1, "backendId": "local-1", "baseUrl": recorder.url, "code": "A" * 43}
+            link = dashboard + "#recorderPair=" + base64.urlsafe_b64encode(json.dumps(grant).encode()).decode().rstrip("=")
+            args = [
+                "pair_history", "--mihomo-config", str(native), "--recorder-bin", str(binary),
+                "--recorder-config", str(config), "--id", "local-1", "--dashboard-url", dashboard,
+            ]
+            opener = mock.Mock()
+            commands = []
+
+            def fake_child(command, **kwargs):
+                commands.append(command)
+                self.assertNotIn("controller-secret", repr(command))
+                self.assertNotIn("recorder-read-fixture", repr(command))
+                self.assertNotIn("UNRELATED_SECRET", kwargs["env"])
+                if command[1] == "query":
+                    return mock.Mock(returncode=0, stdout=json.dumps({"events": [], "coverage": {"storageError": False}}))
+                self.assertEqual(command[1], "pair")
+                self.assertIn("--link", command)
+                self.assertEqual(command[command.index("--origin") + 1], controller.url)
+                return mock.Mock(returncode=0, stdout=link + "\n")
+
+            with (
+                mock.patch.object(sys, "argv", args),
+                mock.patch.dict(os.environ, {"UNRELATED_SECRET": "not-for-recorder"}),
+                mock.patch.object(pair, "browser_opener", return_value=opener),
+                mock.patch.object(pair.subprocess, "run", side_effect=fake_child),
+                redirect_stdout(io.StringIO()) as stdout,
+                redirect_stderr(io.StringIO()) as stderr,
+            ):
+                before = config.read_bytes()
+                self.assertEqual(pair.main(), 0)
+                opener.assert_called_once_with(link)
+                self.assertEqual([c[1] for c in commands], ["query", "pair"])
+                self.assertIn("first sample", stderr.getvalue())
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertNotIn(grant["code"], stderr.getvalue())
+                self.assertEqual(config.read_bytes(), before)
+
+                backend["origins"] = [controller.url]
+                config.write_text(json.dumps(spec))
+                commands.clear()
+                opener.reset_mock()
+                self.assertEqual(pair.main(), 0)
+                opener.assert_called_once_with(dashboard)
+                self.assertEqual([c[1] for c in commands], ["query"])
+
+                args.append("--reconnect")
+                pending = d / ".pair-local-1"
+                pending.write_text(json.dumps({"Expires": (datetime.now(timezone.utc) + timedelta(minutes=4)).isoformat()}))
+                commands.clear()
+                opener.reset_mock()
+                self.assertEqual(pair.main(), 1)
+                opener.assert_not_called()
+                self.assertEqual([c[1] for c in commands], ["query"])
+                pending.unlink()
+
+                args.pop()
+                backend["origins"] = []
+                config.write_text(json.dumps(spec))
+                commands.clear()
+                with mock.patch.object(pair, "browser_opener", return_value=None):
+                    self.assertEqual(pair.main(), 1)
+                    self.assertEqual([c[1] for c in commands], ["query"])
+                    args.append("--link-only")
+                    commands.clear()
+                    self.assertEqual(pair.main(), 0)
+                    self.assertTrue(stdout.getvalue().endswith(link + "\n"))
+                    self.assertEqual([c[1] for c in commands], ["query", "pair"])
+                    args.pop()
+
+                args.extend(["--controller-alias", "https://unverified.example"])
+                commands.clear()
+                self.assertEqual(pair.main(), 1)
+                self.assertEqual(commands, [])
+                args[-2:] = []
+                recorder.server.controller_url = "http://127.0.0.1:1"
+                self.assertEqual(pair.main(), 1)
+                self.assertEqual(commands, [])
+
+                args[-1] = "http://192.0.2.1:9090/ui/"
+                self.assertEqual(pair.main(), 1)
+                self.assertEqual(commands, [])
+
     def test_native_history_binding_verifies_controller_and_scopes_secret(self):
         secret = "native-test-only # quoted-token"
         requests = []
