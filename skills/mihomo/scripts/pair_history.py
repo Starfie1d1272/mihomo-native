@@ -196,7 +196,11 @@ def main() -> int:
         else:
             grant = config_path.parent / (".pair-" + args.id)
             if grant.exists():
-                expires = datetime.fromisoformat(json.loads(grant.read_text(encoding="utf-8"))["Expires"].replace("Z", "+00:00"))
+                raw_expiry = json.loads(grant.read_text(encoding="utf-8"))["Expires"]
+                # Go's RFC3339Nano can carry nine fractional digits; Python 3.10
+                # accepts at most microsecond precision.
+                expiry = re.sub(r"(\.\d{6})\d+(?=Z|[+-]\d{2}:\d{2}$)", r"\1", raw_expiry)
+                expires = datetime.fromisoformat(expiry.replace("Z", "+00:00"))
                 if expires > datetime.now(timezone.utc):
                     raise RegistrationError("A one-time link is already pending. Use it or wait for expiry before reconnecting.")
             link = verified_link(

@@ -132,12 +132,19 @@ class SkillScriptsTests(unittest.TestCase):
 
                 args.append("--reconnect")
                 pending = d / ".pair-local-1"
-                pending.write_text(json.dumps({"Expires": (datetime.now(timezone.utc) + timedelta(minutes=4)).isoformat()}))
+                future = (datetime.now(timezone.utc) + timedelta(minutes=4)).replace(microsecond=123456)
+                pending.write_text(json.dumps({"Expires": future.isoformat().replace(".123456+00:00", ".123456789Z")}))
                 commands.clear()
                 opener.reset_mock()
                 self.assertEqual(pair.main(), 1)
                 opener.assert_not_called()
                 self.assertEqual([c[1] for c in commands], ["query"])
+                past = (datetime.now(timezone.utc) - timedelta(minutes=4)).replace(microsecond=123456)
+                pending.write_text(json.dumps({"Expires": past.isoformat().replace(".123456+00:00", ".123456789Z")}))
+                commands.clear()
+                self.assertEqual(pair.main(), 0)
+                opener.assert_called_once_with(link)
+                self.assertEqual([c[1] for c in commands], ["query", "pair"])
                 pending.unlink()
 
                 args.pop()
