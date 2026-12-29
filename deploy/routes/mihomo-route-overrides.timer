@@ -1,0 +1,11 @@
+[Unit]
+Description=Expire Native Mihomo route overrides
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=30s
+AccuracySec=1s
+Unit=mihomo-route-overrides.service
+
+[Install]
+WantedBy=timers.target

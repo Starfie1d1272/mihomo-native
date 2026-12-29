@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>com.mihomo.route-overrides</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Library/Application Support/mihomo/zashboard-routes</string>
+        <string>routes</string><string>reconcile</string>
+        <string>--native-root</string><string>/Library/Application Support/mihomo/route-overrides</string>
+        <string>--online</string>
+    </array>
+    <key>WatchPaths</key>
+    <array><string>/Library/Application Support/mihomo/route-overrides/requests</string></array>
+    <key>StartInterval</key><integer>30</integer>
+    <key>RunAtLoad</key><true/>
+</dict>
+</plist>

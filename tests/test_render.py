@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import hashlib
+import tempfile
 import pathlib
 import sys
 import unittest
@@ -21,6 +23,52 @@ class TestMihomoUnifiedConfig(unittest.TestCase):
             name: render.render_device(name, cls.spec)
             for name in cls.spec["devices"]
         }
+
+    def test_opt_in_route_override_slots_are_isolated_and_stable(self) -> None:
+        spec = copy.deepcopy(self.spec)
+        name = "linux"
+        device = spec["devices"][name]
+        device["route-overrides"] = {}
+        device["proxies"] = [{"name": "fixture node", "type": "http", "server": "127.0.0.1", "port": 12345}]
+        manifest = {}
+        cfg = render.render_device(name, spec, route_manifest=manifest)
+        baseline = self.rendered[name]
+        slots = manifest["slots"]
+        self.assertEqual(len(slots), 2 * len(spec["providers"]) + 2)
+        self.assertEqual(cfg["rules"][:2], baseline["rules"][:2])
+        self.assertEqual(cfg["rules"][2 + len(slots):], baseline["rules"][2:])
+        self.assertEqual(cfg["proxy-groups"][:-len(slots)], baseline["proxy-groups"])
+        for slot, group in zip(slots, cfg["proxy-groups"][-len(slots):]):
+            self.assertEqual(group["name"], slot["group"])
+            self.assertEqual(group["type"], "select")
+            self.assertTrue(group["hidden"])
+            self.assertEqual(group["proxies"][0], "REJECT")
+            self.assertNotIn("interval", group)
+            self.assertNotIn("url", group)
+            self.assertEqual(cfg["rule-providers"][slot["ruleProvider"]]["path"], "./route-overrides/" + slot["file"])
+            if slot["provider"] is not None:
+                self.assertEqual(group["use"], [slot["provider"]])
+                self.assertNotIn("staticNodes", slot)
+            else:
+                self.assertEqual(slot["staticNodes"], ["DIRECT", "fixture node"])
+        spec["providers"] = dict(reversed(list(spec["providers"].items())))
+        again = {}
+        render.render_device(name, spec, route_manifest=again)
+        self.assertEqual(manifest, again)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "candidate.yaml"
+            self.assertEqual(render.write_config_atomic(path, name, cfg), hashlib.sha256(path.read_bytes()).hexdigest())
+
+    def test_route_override_invalid_scope_and_capacity(self) -> None:
+        for options in (None, {"provider-slots": 33}, {"static-slots": True}, {"unknown": 1}):
+            spec = copy.deepcopy(self.spec)
+            spec["devices"]["linux"]["route-overrides"] = options
+            with self.assertRaises(ValueError):
+                render.render_device("linux", spec)
+        spec = copy.deepcopy(self.spec)
+        spec["devices"]["linux"].update({"route-overrides": {}, "external-controller": "0.0.0.0:9090"})
+        with self.assertRaises(ValueError):
+            render.render_device("linux", spec)
 
     def test_find_process_mode_is_string_off_not_boolean(self) -> None:
         for name, cfg in self.rendered.items():
