@@ -186,8 +186,9 @@ class SkillScriptsTests(unittest.TestCase):
                 config.write_text(json.dumps(spec))
                 commands.clear()
                 with mock.patch.object(pair, "browser_opener", return_value=None):
-                    self.assertEqual(pair.main(), 1)
-                    self.assertEqual([c[1] for c in commands], ["query"])
+                    self.assertEqual(pair.main(), 2)
+                    self.assertEqual([c[1] for c in commands], ["query", "pair"])
+                    self.assertIn('"reason": "no_verified_browser_session"', stdout.getvalue())
                     args.append("--link-only")
                     commands.clear()
                     self.assertEqual(pair.main(), 0)

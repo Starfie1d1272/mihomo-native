@@ -193,9 +193,6 @@ def main() -> int:
             print("Recorder is ready; waiting for its first sample.", file=sys.stderr)
 
         opener = None if args.link_only else browser_opener()
-        if opener is None and not args.link_only:
-            raise RegistrationError("No verified browser session; use --link-only in a private authorized caller.")
-
         already_allowed = origin in (backend.get("origins") or [])
         # Managed local installation proves this browser profile even when the
         # Recorder origin was already allowed. A healthy binding is not replaced.
@@ -214,6 +211,9 @@ def main() -> int:
         # grant as the normal managed deployment result.
         if not managed and not args.link_only:
             print(json.dumps({"backendId": args.id, "state": "unverified", "reason": "managed_pairing_unavailable"}))
+            return 2
+        if opener is None and not args.link_only:
+            print(json.dumps({"backendId": args.id, "state": "unverified", "reason": "no_verified_browser_session"}))
             return 2
         request_id = None
         if already_allowed and not args.reconnect and not managed:
@@ -244,7 +244,7 @@ def main() -> int:
                     raise RegistrationError("Managed authorization did not contain a request ID.")
                 result = invoke(["pair-status", "--request-id", request_id, "--wait", "30"])
                 status = json.loads(result.stdout)
-                if status.get("requestId") != request_id or status.get("backendId") != args.id or status.get("state") not in ("issued", "exchanged", "bound", "expired", "unknown"):
+                if status.get("requestId") != request_id or status.get("backendId") != args.id or status.get("state") not in ("issued", "exchanged", "bound", "expired", "unknown", "unavailable"):
                     raise RegistrationError("Recorder did not return valid managed pairing status.")
                 print(json.dumps(status))
                 return 0 if result.returncode == 0 and status["state"] == "bound" else 2
