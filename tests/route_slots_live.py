@@ -3,9 +3,12 @@ from __future__ import annotations
 
 import copy
 import json
+import http.client
+import select
 import os
 from pathlib import Path
 import socket
+import socketserver
 import subprocess
 import sys
 import tempfile
@@ -43,8 +46,46 @@ def proxy(label):
     return server
 
 
+def tunnel(origin):
+    class Handler(socketserver.StreamRequestHandler):
+        rbufsize = 0
+
+        def handle(self):
+            first = self.rfile.readline(4096).decode("ascii").strip().split(" ")
+            if len(first) != 3:
+                return
+            method, target, _ = first
+            while self.rfile.readline(4096) not in (b"\r\n", b"\n", b""):
+                pass
+            # Mihomo HTTP outbound uses CONNECT even for a plain HTTP target.
+            # Never resolve or contact anything except this local origin.
+            if method != "CONNECT" or target not in {"route-fixture.invalid:80", "other-fixture.invalid:80"}:
+                self.connection.sendall(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
+                return
+            with socket.create_connection(("127.0.0.1", origin.server_port), 2) as peer:
+                self.connection.sendall(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+                while True:
+                    ready, _, _ = select.select([peer, self.connection], [], [], 3)
+                    if not ready:
+                        return
+                    for stream in ready:
+                        data = stream.recv(65536)
+                        if not data:
+                            return
+                        (self.connection if stream is peer else peer).sendall(data)
+
+    class TunnelServer(socketserver.ThreadingTCPServer):
+        daemon_threads = True
+
+    server = TunnelServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    server.server_port = server.server_address[1]
+    return server
+
+
 def main(binary):
-    a, b = proxy("baseline"), proxy("override")
+    origin_a, origin_b = proxy("baseline"), proxy("override")
+    a, b = tunnel(origin_a), tunnel(origin_b)
     with tempfile.TemporaryDirectory(prefix="native-route-fixture-") as folder:
         home = Path(folder)
         controller, mixed = port(), port()
@@ -80,12 +121,14 @@ def main(binary):
                 return json.loads(content) if content else None
 
         def fetch(domain):
-            with socket.create_connection(("127.0.0.1", mixed), 2) as client:
-                client.sendall(f"GET http://{domain}/ HTTP/1.1\r\nHost: {domain}\r\nConnection: close\r\n\r\n".encode())
-                data = b""
-                while part := client.recv(4096):
-                    data += part
-                return data.split(b"\r\n\r\n", 1)[1].decode()
+            client = http.client.HTTPConnection("127.0.0.1", mixed, timeout=3)
+            try:
+                client.request("GET", f"http://{domain}/", headers={"Host": domain, "Connection": "close"})
+                response = client.getresponse()
+                assert response.status == 200, (domain, response.status)
+                return response.read().decode()
+            finally:
+                client.close()
 
         def start():
             proc = subprocess.Popen([binary, "-d", str(home)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -132,8 +175,9 @@ def main(binary):
         finally:
             proc.terminate()
             proc.wait(timeout=5)
-    a.shutdown()
-    b.shutdown()
+    for server in (a, b, origin_a, origin_b):
+        server.shutdown()
+        server.server_close()
     print("native route slots: baseline, static and provider selector, scoped add/clear, prestart empty passed")
 
 
