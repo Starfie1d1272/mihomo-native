@@ -1,0 +1,8 @@
+[Unit]
+Description=Reconcile Native Mihomo route overrides
+After=mihomo.service
+ConditionPathExists=/etc/mihomo/route-overrides/manifest.json
+
+[Service]
+Type=oneshot
+ExecStart=/etc/mihomo/zashboard-routes routes reconcile --native-root /etc/mihomo/route-overrides --online

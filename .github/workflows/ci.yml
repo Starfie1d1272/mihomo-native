@@ -43,6 +43,11 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Verify protected POSIX provisioning on disposable runner
+        run: |
+          command -v setfacl >/dev/null || sudo apt-get install -y acl
+          sh tests/provision_posix_live.sh
+
       - name: Verify all 5 targets in Standard mode with official Mihomo
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -102,6 +107,7 @@ jobs:
           for target in linux windows macos gateway-home gateway-dorm; do
             ./mihomo -t -f "dist/ci-standard/${target}.yaml"
           done
+          python3 tests/route_slots_live.py ./mihomo
 
       - name: Verify all 5 targets in Smart mode with upstream Smart Alpha (compatibility check)
         env:
@@ -150,3 +156,4 @@ jobs:
           for target in linux windows macos gateway-home gateway-dorm; do
             ./mihomo-smart -t -f "dist/ci-smart/${target}.yaml"
           done
+          python3 tests/route_slots_live.py ./mihomo-smart

@@ -1,5 +1,7 @@
 # macOS Deployment (Native Mihomo + launchd)
 
+Optional [local route overrides](../routes/README.md) are an explicit staged opt-in; ordinary deployment is unchanged.
+
 Optional [Running History](../running-history.md) uses its own Recorder service. Enable or update it independently; no Mihomo, OpenClash, or firewall changes are needed.
 
 ## Requirements

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
+import json
 import ipaddress
 import os
 import sys
@@ -153,6 +155,7 @@ DEVICE_META_KEYS = (
     "regions",
     "services",
     "fixed-egress",
+    "route-overrides",
     "extra-proxy-groups",
     "default-selected",
     "extra-fake-ip-filter",
@@ -946,7 +949,68 @@ def merge_ordered_dns_policy(
     return ordered
 
 
-def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
+def add_route_override_slots(config: dict[str, Any], device: dict[str, Any], local_rules: list[str], device_name: str) -> dict[str, Any] | None:
+    """Opt-in isolated selectors and file-provider slots; never touch live slot data."""
+    if "route-overrides" not in device:
+        return None
+    options = device["route-overrides"]
+    if not isinstance(options, dict) or set(options) - {"provider-slots", "static-slots"}:
+        raise ValueError("invalid route-overrides mapping")
+    provider_count = options.get("provider-slots", 2)
+    static_count = options.get("static-slots", 2)
+    if any(type(n) is not int or n < 0 for n in (provider_count, static_count)):
+        raise ValueError("route-overrides slot counts must be nonnegative integers")
+    providers = config["proxy-providers"]
+    if not 1 <= provider_count * len(providers) + static_count <= 32:
+        raise ValueError("route-overrides must reserve 1–32 slots in total")
+    raw_controller = config.get("external-controller")
+    try:
+        host, port = raw_controller.rsplit(":", 1)
+        address = ipaddress.ip_address(host.strip("[]"))
+        if not address.is_loopback or not port.isdecimal() or not 1 <= int(port) <= 65535:
+            raise ValueError
+        if raw_controller != (f"[{host.strip('[]')}]:{port}" if address.version == 6 else f"{host}:{port}"):
+            raise ValueError
+    except (ValueError, AttributeError):
+        raise ValueError("route-overrides requires a numeric loopback HTTP controller") from None
+    if config.get("external-controller-tls") or config.get("external-controller-unix") or config.get("external-controller-pipe"):
+        raise ValueError("route-overrides currently requires only the normal loopback HTTP controller")
+    nodes = [p["name"] for p in config.get("proxies", [])]
+    if any(not isinstance(n, str) or not n for n in nodes):
+        raise ValueError("route-overrides requires named static proxies")
+    nodes = list(dict.fromkeys(["DIRECT", *nodes]))
+    group_names = {g["name"] for g in config["proxy-groups"]} | set(nodes) | {"REJECT", "REJECT-DROP", "PASS", "COMPATIBLE", "GLOBAL"}
+    rule_providers = config.setdefault("rule-providers", {})
+    slots = []
+    rules = []
+    for provider, count in [(None, static_count), *[(p, provider_count) for p in sorted(providers)]]:
+        prefix = "static" if provider is None else "p-" + hashlib.sha256(provider.encode()).hexdigest()[:16]
+        for index in range(1, count + 1):
+            slot_id = f"{prefix}-{index}"
+            group = f"zashboard-route-{slot_id}"
+            if group in group_names or group in rule_providers:
+                raise ValueError("route-overrides generated slot name conflicts with an existing resource")
+            group_names.add(group)
+            file = f"slots/{slot_id}.yaml"
+            selector = {"name": group, "type": "select", "hidden": True, "empty-fallback": "REJECT"}
+            slot = {"id": slot_id, "provider": provider, "group": group, "ruleProvider": group, "file": file}
+            if provider is None:
+                selector["proxies"] = ["REJECT", *[n for n in nodes if n != "REJECT"]]
+                slot["staticNodes"] = [n for n in nodes if n not in {"REJECT", "REJECT-DROP", "PASS", "COMPATIBLE", "GLOBAL"}]
+            else:
+                selector["proxies"] = ["REJECT"]
+                selector["use"] = [provider]
+            config["proxy-groups"].append(selector)
+            rule_providers[group] = {"type": "file", "behavior": "classical", "format": "yaml", "path": f"./route-overrides/{file}"}
+            rules.append(f"RULE-SET,{group},{group}")
+            slots.append(slot)
+    if config["rules"][:len(local_rules)] != local_rules:
+        raise ValueError("route-overrides local-rule priority invariant not satisfied")
+    config["rules"][len(local_rules):len(local_rules)] = rules
+    return {"schemaVersion": 1, "device": device_name, "controller": f"http://{raw_controller}", "slots": slots}
+
+
+def render_device(device_name: str, spec: dict[str, Any], *, route_manifest: dict[str, Any] | None = None) -> dict[str, Any]:
     validate_spec(spec)
     devices = spec.get("devices", {})
     if device_name not in devices:
@@ -1036,10 +1100,13 @@ def render_device(device_name: str, spec: dict[str, Any]) -> dict[str, Any]:
     config["proxy-providers"] = merged_providers
     config["proxy-groups"] = groups
     config["rules"] = rules
+    manifest = add_route_override_slots(config, device, base.get("rule-sections", {}).get("local", []), device_name)
+    if route_manifest is not None and manifest is not None:
+        route_manifest.update(manifest)
     return config
 
 
-def write_config_atomic(out_path: Path, name: str, rendered: dict[str, Any]) -> None:
+def write_config_atomic(out_path: Path, name: str, rendered: dict[str, Any]) -> str:
     """Write rendered YAML atomically via tempfile.mkstemp (0600 on POSIX) + os.replace."""
     content = (
         f"# Generated by render.py for target '{name}' — do not hand-edit.\n"
@@ -1050,10 +1117,15 @@ def write_config_atomic(out_path: Path, name: str, rendered: dict[str, Any]) -> 
             width=120,
         )
     )
+    write_text_atomic(out_path, content)
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
+def write_text_atomic(out_path: Path, content: str) -> None:
     fd, tmp_name = tempfile.mkstemp(prefix=f".{out_path.name}.", dir=out_path.parent)
     tmp_path = Path(tmp_name)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
             fh.write(content)
         os.replace(tmp_path, out_path)
     except Exception:
@@ -1091,9 +1163,16 @@ def main() -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     for name in targets:
-        rendered = render_device(name, spec)
+        manifest: dict[str, Any] = {}
+        rendered = render_device(name, spec, route_manifest=manifest)
         out_path = args.out_dir / f"{name}.yaml"
-        write_config_atomic(out_path, name, rendered)
+        digest = write_config_atomic(out_path, name, rendered)
+        manifest_path = args.out_dir / f"{name}.routes.json"
+        if manifest:
+            manifest["renderedConfigSha256"] = digest
+            write_text_atomic(manifest_path, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+        elif manifest_path.is_file():
+            manifest_path.unlink()  # Generated sidecar only; never touch deployed lease state.
         print(f"Rendered {out_path} (from {args.devices})")
 
 

@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch Native Mihomo route override inbox
+
+[Path]
+PathChanged=/etc/mihomo/route-overrides/requests
+Unit=mihomo-route-overrides.service
+
+[Install]
+WantedBy=multi-user.target
